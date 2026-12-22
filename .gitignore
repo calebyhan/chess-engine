@@ -18,3 +18,7 @@ Desktop.ini
 # Training data, networks and match logs live outside Git
 /data/
 /logs/
+
+# Downloaded tools (scripts/setup.ps1) and engine builds under test
+/tools/
+/builds/
