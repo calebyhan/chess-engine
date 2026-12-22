@@ -356,11 +356,30 @@ impl Searcher<'_> {
         moves.sort_by_key(|&m| Reverse(self.move_rank(m, first, ply)));
 
         let original_alpha = alpha;
+        // So far behind that a quiet move is unlikely to catch up.
+        let hope = if selective && depth <= 4 {
+            evaluate(self.game.position()) + 100 + 100 * depth as i32
+        } else {
+            INFINITY
+        };
+        let hopeless = hope <= alpha;
         let reduce = depth >= 3 && !in_check && !self.limits.full_width;
         let mut best = -INFINITY;
         let mut best_move = None;
         for (i, &m) in moves.iter().enumerate() {
             let undo = self.game.make(m);
+            // At least one move is always searched, so the score means something.
+            if hopeless
+                && i > 0
+                && best > -MATE_BOUND
+                && !is_forcing(m)
+                && self.game.position().checkers().is_empty()
+            {
+                self.game.unmake(m, undo);
+                // The skipped move might be worth this much.
+                best = best.max(hope);
+                continue;
+            }
             // Once a good move is known, the others need only be shown to be no
             // better, which a window of one point does cheaply.
             let mut score = alpha + 1;
