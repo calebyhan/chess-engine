@@ -81,9 +81,11 @@ fn alpha_beta_scores_equal_plain_minimax() {
     ] {
         for depth in 1..=depth {
             let expected = minimax(&mut game(fen), depth, 0);
-            // Without a table, which mixes in results from other depths.
+            // Without a table, which mixes in results from other depths,
+            // and without the shortcuts that trade accuracy for depth.
             let limits = Limits {
                 depth: Some(depth),
+                full_width: true,
                 ..Limits::default()
             };
             let found = run_with(game(fen), limits, &Table::new(0)).score;

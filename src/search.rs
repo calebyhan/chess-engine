@@ -27,6 +27,9 @@ pub struct Limits {
     pub depth: Option<u32>,
     pub nodes: Option<u64>,
     pub budget: Budget,
+    /// Turns off everything that skips or shortens the search of a move on a
+    /// guess. The score is then exact for its depth, which tests rely on.
+    pub full_width: bool,
 }
 
 /// The state after an iteration, or when the search was cut short.
@@ -103,6 +106,7 @@ pub fn search(
         root_score: 0,
         previous: Vec::new(),
         killers: [[None; 2]; MAX_PLY],
+        passed_at: None,
     };
     for depth in 1..=limits.depth.unwrap_or(MAX_DEPTH).clamp(1, MAX_DEPTH) {
         s.lines[0].clear();
@@ -161,6 +165,8 @@ struct Searcher<'a> {
     previous: Vec<Move>,
     /// The last two quiet moves that caused a cutoff at each ply.
     killers: [[Option<Move>; 2]; MAX_PLY],
+    /// The ply reached by passing the turn, where passing again is pointless.
+    passed_at: Option<usize>,
 }
 
 /// Whether a move changes material: a capture or a promotion.
@@ -273,6 +279,36 @@ impl Searcher<'_> {
             };
             if decided {
                 return e.score;
+            }
+        }
+
+        let pos = self.game.position();
+        let side = pos.side_to_move();
+        let in_check = !pos.checkers().is_empty();
+        // Everything below that cuts corners is for null windows only.
+        let selective =
+            beta - alpha == 1 && !in_check && beta.abs() < MATE_BOUND && !self.limits.full_width;
+
+        // If passing the turn is already good enough, a real move surely is.
+        // Not so with only pawns left, where having to move can lose.
+        if selective
+            && depth >= 3
+            && self.passed_at != Some(ply)
+            && pos.has_pieces(side)
+            && evaluate(pos) >= beta
+        {
+            let reduced = depth.saturating_sub(4 + depth / 4);
+            let undo = self.game.make_null();
+            self.passed_at = Some(ply + 1);
+            let score = -self.negamax(-beta, -beta + 1, reduced, ply + 1);
+            self.passed_at = None;
+            self.game.unmake_null(undo);
+            if self.aborted {
+                return 0;
+            }
+            if score >= beta {
+                // A mate found after passing is not proven.
+                return if score >= MATE_BOUND { beta } else { score };
             }
         }
 

@@ -44,6 +44,16 @@ impl Game {
         self.earlier.pop();
     }
 
+    pub fn make_null(&mut self) -> Undo {
+        self.earlier.push(self.pos.hash());
+        self.pos.make_null()
+    }
+
+    pub fn unmake_null(&mut self, undo: Undo) {
+        self.pos.unmake_null(undo);
+        self.earlier.pop();
+    }
+
     /// The legal move written as `uci`, such as `e2e4` or `a7a8q`.
     pub fn parse_move(&self, uci: &str) -> Option<Move> {
         let moves = self.pos.legal_moves();

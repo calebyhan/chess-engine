@@ -151,3 +151,17 @@ fn unusable_en_passant_is_dropped() {
     play(&mut p, "d7d5");
     assert_eq!(p.en_passant(), Square::parse("d6"));
 }
+
+#[test]
+fn passing_the_turn_is_undone_and_keeps_the_hash_right() {
+    for fen in POSITIONS {
+        let mut p = pos(fen);
+        let before = p.clone();
+        let undo = p.make_null();
+        assert_ne!(p.side_to_move(), before.side_to_move());
+        assert_eq!(p.en_passant(), None);
+        assert_eq!(p.hash(), p.compute_hash());
+        p.unmake_null(undo);
+        assert_eq!(p, before);
+    }
+}

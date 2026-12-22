@@ -284,6 +284,42 @@ impl Position {
         self.hash = undo.hash;
     }
 
+    /// Passes the turn, which is not a legal move but useful in the search. The
+    /// side to move must not be in check. Undo with `unmake_null`.
+    pub fn make_null(&mut self) -> Undo {
+        let undo = Undo {
+            captured: None,
+            castling: self.castling,
+            en_passant: self.en_passant,
+            halfmove_clock: self.halfmove_clock,
+            hash: self.hash,
+        };
+        self.hash ^= zobrist::black_to_move();
+        if let Some(sq) = self.en_passant.take() {
+            self.hash ^= zobrist::en_passant(sq);
+        }
+        // Positions on either side of a pass are not repetitions of each other.
+        self.halfmove_clock = 0;
+        self.fullmove_number += self.side.index() as u16;
+        self.side = self.side.flip();
+        undo
+    }
+
+    pub fn unmake_null(&mut self, undo: Undo) {
+        self.side = self.side.flip();
+        self.fullmove_number -= self.side.index() as u16;
+        self.en_passant = undo.en_passant;
+        self.halfmove_clock = undo.halfmove_clock;
+        self.hash = undo.hash;
+    }
+
+    /// Whether `color` has anything besides pawns and the king.
+    #[inline]
+    pub fn has_pieces(&self, color: Color) -> bool {
+        let simple = self.pieces(color, PieceType::Pawn) | self.pieces(color, PieceType::King);
+        simple != self.color(color)
+    }
+
     /// The Zobrist hash worked out from nothing but the current state.
     pub fn compute_hash(&self) -> u64 {
         let mut hash = zobrist::castling(self.castling);
