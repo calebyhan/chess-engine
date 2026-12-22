@@ -102,6 +102,7 @@ pub fn search(
         lines: vec![Vec::new(); MAX_PLY + 2],
         root_score: 0,
         previous: Vec::new(),
+        killers: [[None; 2]; MAX_PLY],
     };
     for depth in 1..=limits.depth.unwrap_or(MAX_DEPTH).clamp(1, MAX_DEPTH) {
         s.lines[0].clear();
@@ -158,6 +159,14 @@ struct Searcher<'a> {
     root_score: i32,
     /// Best line of the last finished iteration.
     previous: Vec<Move>,
+    /// The last two quiet moves that caused a cutoff at each ply.
+    killers: [[Option<Move>; 2]; MAX_PLY],
+}
+
+/// Whether a move changes material: a capture or a promotion.
+#[inline(always)]
+fn is_forcing(m: Move) -> bool {
+    m.is_capture() || m.promotion().is_some()
 }
 
 impl Searcher<'_> {
@@ -207,14 +216,28 @@ impl Searcher<'_> {
     }
 
     /// Rank of a move in the main search: the table's move, then captures and
-    /// promotions, then the rest in the order they were generated.
-    fn move_rank(&self, m: Move, first: Option<Move>) -> usize {
+    /// promotions, then killers, then the rest in the order generated.
+    fn move_rank(&self, m: Move, first: Option<Move>, ply: usize) -> i32 {
+        const CAPTURE: i32 = 1_000_000;
+        const KILLER: i32 = 900_000;
         if Some(m) == first {
-            usize::MAX
-        } else if m.is_capture() || m.promotion().is_some() {
-            self.capture_rank(m)
+            i32::MAX
+        } else if is_forcing(m) {
+            CAPTURE + self.capture_rank(m) as i32
+        } else if self.killers[ply][0] == Some(m) {
+            KILLER + 1
+        } else if self.killers[ply][1] == Some(m) {
+            KILLER
         } else {
             0
+        }
+    }
+
+    /// Learns from a quiet move that refuted the opponent's last move.
+    fn reward_quiet(&mut self, m: Move, ply: usize) {
+        if self.killers[ply][0] != Some(m) {
+            self.killers[ply][1] = self.killers[ply][0];
+            self.killers[ply][0] = Some(m);
         }
     }
 
@@ -268,7 +291,7 @@ impl Searcher<'_> {
             Some(&m) if ply == 0 => Some(m),
             _ => entry.and_then(|e| e.best),
         };
-        moves.sort_by_key(|&m| Reverse(self.move_rank(m, first)));
+        moves.sort_by_key(|&m| Reverse(self.move_rank(m, first, ply)));
 
         let original_alpha = alpha;
         let mut best = -INFINITY;
@@ -290,6 +313,9 @@ impl Searcher<'_> {
                         self.root_score = score;
                     }
                     if score >= beta {
+                        if !is_forcing(m) {
+                            self.reward_quiet(m, ply);
+                        }
                         break;
                     }
                 }
@@ -347,7 +373,7 @@ impl Searcher<'_> {
         // Forcing moves go to the front. The rest are needed only in check.
         let mut forcing = 0;
         for i in 0..moves.len() {
-            if moves[i].is_capture() || moves[i].promotion().is_some() {
+            if is_forcing(moves[i]) {
                 moves.swap(forcing, i);
                 forcing += 1;
             }
