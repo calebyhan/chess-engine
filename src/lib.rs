@@ -2,5 +2,7 @@
 
 pub mod attacks;
 pub mod bitboard;
+pub mod fen;
+pub mod position;
 pub mod types;
 pub mod zobrist;
