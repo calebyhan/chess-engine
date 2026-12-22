@@ -73,8 +73,10 @@ fn handshake_and_quit() {
     e.expect("id name ");
     e.expect("option name Hash ");
     e.expect("option name Move Overhead ");
+    e.expect("option name Threads ");
     e.expect("uciok");
     e.send("setoption name Hash value 8");
+    e.send("setoption name Threads value 2");
     e.send("setoption name Move Overhead value 50");
     e.send("isready");
     assert_eq!(e.lines.recv_timeout(PATIENCE).unwrap(), "readyok");
@@ -163,5 +165,23 @@ fn bad_input_is_reported_and_survived() {
     // Closing the input ends the program even during a search.
     e.send("go infinite");
     e.input = None;
+    e.assert_exits();
+}
+
+#[test]
+fn several_threads_find_a_mate_and_stop_cleanly() {
+    let mut e = Engine::start();
+    e.send("setoption name Threads value 4");
+    for _ in 0..20 {
+        e.send("ucinewgame");
+        e.send("position fen 7k/8/8/8/8/8/R7/1R2K3 w - - 0 1");
+        e.send("go depth 6");
+        assert!(e.expect("info depth 6 ").contains(" score mate 2 "));
+        e.expect("bestmove");
+        e.send("go infinite");
+        e.send("stop");
+        e.expect("bestmove");
+    }
+    e.send("quit");
     e.assert_exits();
 }

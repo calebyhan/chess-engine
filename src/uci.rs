@@ -6,7 +6,7 @@
 use crate::bench;
 use crate::game::Game;
 use crate::position::Position;
-use crate::search::{Limits, search};
+use crate::search::{Limits, STACK_BYTES, search_threads};
 use crate::table::{DEFAULT_MEGABYTES, Table};
 use crate::time::Clock;
 use std::io::{self, BufRead, Write};
@@ -20,6 +20,7 @@ const AUTHOR: &str = "calebyhan";
 const DEFAULT_OVERHEAD_MS: u64 = 10;
 const MAX_OVERHEAD_MS: u64 = 5_000;
 const MAX_MEGABYTES: usize = 65_536;
+const MAX_THREADS: usize = 256;
 
 /// Prints one line. Errors are ignored: they mean the other side has gone, and
 /// the closed input ends the program.
@@ -34,6 +35,7 @@ pub fn run() {
     let mut engine = Engine {
         game: Game::new(Position::startpos()),
         table: Arc::new(Table::new(DEFAULT_MEGABYTES)),
+        threads: 1,
         overhead: Duration::from_millis(DEFAULT_OVERHEAD_MS),
         stop: Arc::new(AtomicBool::new(false)),
         thread: None,
@@ -50,6 +52,7 @@ pub fn run() {
 struct Engine {
     game: Game,
     table: Arc<Table>,
+    threads: usize,
     overhead: Duration,
     stop: Arc<AtomicBool>,
     thread: Option<JoinHandle<()>>,
@@ -71,6 +74,9 @@ impl Engine {
                 ));
                 send(format_args!(
                     "option name Move Overhead type spin default {DEFAULT_OVERHEAD_MS} min 0 max {MAX_OVERHEAD_MS}"
+                ));
+                send(format_args!(
+                    "option name Threads type spin default 1 min 1 max {MAX_THREADS}"
                 ));
                 send("uciok");
             }
@@ -131,6 +137,7 @@ impl Engine {
                 self.table = Arc::new(Table::new(0));
                 self.table = Arc::new(Table::new(megabytes));
             }
+            "threads" => self.threads = (number as usize).clamp(1, MAX_THREADS),
             "move overhead" => {
                 self.overhead = Duration::from_millis(number.min(MAX_OVERHEAD_MS));
             }
@@ -157,13 +164,22 @@ impl Engine {
         let stop = Arc::clone(&self.stop);
         self.table_mut().start_search();
         let table = Arc::clone(&self.table);
+        let threads = self.threads;
         let handle = thread::Builder::new()
             .name("search".into())
-            .stack_size(16 << 20)
+            .stack_size(STACK_BYTES)
             .spawn(move || {
-                let result = search(game, limits, &table, received, &stop, &mut |report| {
-                    send(format_args!("info {report}"));
-                });
+                let result = search_threads(
+                    threads,
+                    game,
+                    limits,
+                    &table,
+                    received,
+                    &stop,
+                    &mut |report| {
+                        send(format_args!("info {report}"));
+                    },
+                );
                 // After `go infinite` the answer must wait for `stop`.
                 while go.infinite && !stop.load(Ordering::Relaxed) {
                     thread::sleep(Duration::from_millis(1));

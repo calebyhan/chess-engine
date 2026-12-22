@@ -18,6 +18,8 @@ use std::time::{Duration, Instant};
 
 pub const MAX_PLY: usize = 128;
 pub const MAX_DEPTH: u32 = 100;
+/// Enough for a thread that searches `MAX_PLY` deep.
+pub const STACK_BYTES: usize = 16 << 20;
 const INFINITY: i32 = 32_000;
 const HISTORY_LIMIT: i32 = 16_384;
 /// Being mated in n plies scores -(MATE - n).
@@ -76,6 +78,45 @@ pub struct SearchResult {
     pub score: i32,
     pub depth: u32,
     pub nodes: u64,
+}
+
+/// Like `search`, with `threads` threads working on the same position. The
+/// helpers only fill the shared table, which lets the first thread go deeper.
+pub fn search_threads(
+    threads: usize,
+    game: Game,
+    limits: Limits,
+    table: &Table,
+    start: Instant,
+    stop: &AtomicBool,
+    report: &mut dyn FnMut(&Report),
+) -> SearchResult {
+    if threads <= 1 {
+        return search(game, limits, table, start, stop, report);
+    }
+    let finished = AtomicBool::new(false);
+    std::thread::scope(|scope| {
+        for _ in 1..threads {
+            let game = game.clone();
+            let finished = &finished;
+            std::thread::Builder::new()
+                .name("helper".into())
+                .stack_size(STACK_BYTES)
+                .spawn_scoped(scope, move || {
+                    let limits = Limits {
+                        depth: None,
+                        nodes: None,
+                        budget: Budget::default(),
+                        ..limits
+                    };
+                    search(game, limits, table, start, finished, &mut |_| {});
+                })
+                .expect("could not start a helper thread");
+        }
+        let result = search(game, limits, table, start, stop, report);
+        finished.store(true, Ordering::Relaxed);
+        result
+    })
 }
 
 /// Searches until a limit is reached or `stop` is set. Time counts from `start`.
