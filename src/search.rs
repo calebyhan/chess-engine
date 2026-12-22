@@ -28,7 +28,7 @@ pub struct Limits {
     pub budget: Budget,
 }
 
-/// A finished iteration.
+/// The state after an iteration, or when the search was cut short.
 pub struct Report<'a> {
     pub depth: u32,
     pub selective_depth: usize,
@@ -95,6 +95,7 @@ pub fn search(
         nodes: 0,
         selective_depth: 0,
         lines: vec![Vec::new(); MAX_PLY + 2],
+        root_score: 0,
         previous: Vec::new(),
         on_previous: false,
     };
@@ -103,26 +104,33 @@ pub fn search(
         s.selective_depth = 0;
         s.on_previous = true;
         let score = s.negamax(-INFINITY, INFINITY, depth, 0);
-        // An unfinished iteration is still useful: it tried the old best move
-        // first, so any move it settled on is at least as good.
-        if let Some(&m) = s.lines[0].first() {
-            result.best = Some(m);
-        }
+        let elapsed = start.elapsed();
+        let mut send = |depth, score, pv| {
+            report(&Report {
+                depth,
+                selective_depth: s.selective_depth,
+                score,
+                nodes: s.nodes,
+                elapsed,
+                pv,
+            });
+        };
         if s.aborted {
+            // An unfinished iteration is still useful: it tried the old best
+            // move first, so any move it settled on is at least as good.
+            if let Some(&m) = s.lines[0].first() {
+                result.best = Some(m);
+                send(depth, s.root_score, &s.lines[0]);
+            } else if depth > 1 {
+                send(depth - 1, result.score, &s.previous);
+            }
             break;
         }
+        send(depth, score, &s.lines[0]);
+        result.best = s.lines[0].first().copied();
         result.score = score;
         result.depth = depth;
         s.previous.clone_from(&s.lines[0]);
-        let elapsed = start.elapsed();
-        report(&Report {
-            depth,
-            selective_depth: s.selective_depth,
-            score,
-            nodes: s.nodes,
-            elapsed,
-            pv: &s.previous,
-        });
         if limits.budget.soft.is_some_and(|soft| elapsed >= soft) {
             break;
         }
@@ -141,6 +149,8 @@ struct Searcher<'a> {
     selective_depth: usize,
     /// Best line found from each ply onwards.
     lines: Vec<Vec<Move>>,
+    /// Score of `lines[0]`, which an unfinished iteration may have changed.
+    root_score: i32,
     /// Best line of the last finished iteration.
     previous: Vec<Move>,
     /// Whether the current node lies on `previous`.
@@ -240,6 +250,9 @@ impl Searcher<'_> {
                 if score > alpha {
                     alpha = score;
                     self.record_line(m, ply);
+                    if ply == 0 {
+                        self.root_score = score;
+                    }
                     if score >= beta {
                         break;
                     }
