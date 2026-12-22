@@ -19,6 +19,7 @@ use std::time::{Duration, Instant};
 pub const MAX_PLY: usize = 128;
 pub const MAX_DEPTH: u32 = 100;
 const INFINITY: i32 = 32_000;
+const HISTORY_LIMIT: i32 = 16_384;
 /// Being mated in n plies scores -(MATE - n).
 pub const MATE: i32 = 30_000;
 /// Scores at least this far from zero are mates.
@@ -108,6 +109,7 @@ pub fn search(
         root_score: 0,
         previous: Vec::new(),
         killers: [[None; 2]; MAX_PLY],
+        history: [[[0; 64]; 64]; 2],
         passed_at: None,
     };
     for depth in 1..=limits.depth.unwrap_or(MAX_DEPTH).clamp(1, MAX_DEPTH) {
@@ -167,6 +169,8 @@ struct Searcher<'a> {
     previous: Vec<Move>,
     /// The last two quiet moves that caused a cutoff at each ply.
     killers: [[Option<Move>; 2]; MAX_PLY],
+    /// How often each quiet move has caused a cutoff, by side, from and to.
+    history: [[[i32; 64]; 64]; 2],
     /// The ply reached by passing the turn, where passing again is pointless.
     passed_at: Option<usize>,
 }
@@ -240,7 +244,7 @@ impl Searcher<'_> {
     }
 
     /// Rank of a move in the main search: the table's move, then captures and
-    /// promotions, then killers, then the rest in the order generated.
+    /// promotions, then killers, then the rest by history.
     fn move_rank(&self, m: Move, first: Option<Move>, ply: usize) -> i32 {
         const CAPTURE: i32 = 1_000_000;
         const KILLER: i32 = 900_000;
@@ -253,12 +257,27 @@ impl Searcher<'_> {
         } else if self.killers[ply][1] == Some(m) {
             KILLER
         } else {
-            0
+            self.history[self.game.position().side_to_move().index()][m.from().index()]
+                [m.to().index()]
         }
     }
 
-    /// Learns from a quiet move that refuted the opponent's last move.
-    fn reward_quiet(&mut self, m: Move, ply: usize) {
+    /// Moves a quiet move's history towards `HISTORY_LIMIT` or its negative.
+    /// The closer it already is, the less it moves.
+    fn adjust_history(&mut self, m: Move, bonus: i32) {
+        let side = self.game.position().side_to_move().index();
+        let h = &mut self.history[side][m.from().index()][m.to().index()];
+        *h += bonus - *h * bonus.abs() / HISTORY_LIMIT;
+    }
+
+    /// Learns from a quiet move that refuted the opponent's last move, and from
+    /// the quiet moves in `failed` that were tried first and did not.
+    fn reward_quiet(&mut self, m: Move, failed: &[Move], depth: u32, ply: usize) {
+        let bonus = (depth * depth * 16).min(2_000) as i32;
+        self.adjust_history(m, bonus);
+        for &f in failed.iter().filter(|&&f| !is_forcing(f)) {
+            self.adjust_history(f, -bonus);
+        }
         if self.killers[ply][0] != Some(m) {
             self.killers[ply][1] = self.killers[ply][0];
             self.killers[ply][0] = Some(m);
@@ -419,7 +438,7 @@ impl Searcher<'_> {
                     }
                     if score >= beta {
                         if !is_forcing(m) {
-                            self.reward_quiet(m, ply);
+                            self.reward_quiet(m, &moves[..i], depth, ply);
                         }
                         break;
                     }
