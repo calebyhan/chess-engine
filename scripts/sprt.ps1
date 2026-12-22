@@ -17,6 +17,11 @@ param(
     [string] $Tc = '2+0.02',
     # Eight games on the eight cores caused a loss on time, so leave two free.
     [int] $Concurrency = 6,
+    # Search threads for each side, sent as the UCI option Threads. Only one side
+    # thinks at a time, so a match keeps Concurrency times the larger of the two
+    # cores busy. Lower -Concurrency to match.
+    [int] $NewThreads = 1,
+    [int] $BaseThreads = 1,
     # Two games per round, one with each colour. The match stops here if the
     # SPRT has not decided.
     [int] $MaxRounds = 20000,
@@ -62,6 +67,9 @@ function Get-Engine([string] $version) {
     return @{ Path = $program; Name = $commit }
 }
 
+$threads = [Math]::Max($NewThreads, $BaseThreads)
+if ($threads * $Concurrency -gt 8) { throw "$Concurrency games with $threads threads need more than eight cores." }
+
 $a = Get-Engine $New
 $b = Get-Engine $Base
 foreach ($engine in $a, $b) {
@@ -69,7 +77,7 @@ foreach ($engine in $a, $b) {
     if ($LASTEXITCODE -or -not $engine.Bench) { throw "$($engine.Path) does not run." }
     $engine.Hash = (Get-FileHash $engine.Path).Hash
 }
-if ($a.Hash -eq $b.Hash) {
+if ($a.Hash -eq $b.Hash -and $NewThreads -eq $BaseThreads) {
     if (-not $SelfTest) { throw 'Both programs are identical. Pass -SelfTest if that is intended.' }
 }
 elseif ($SelfTest) { throw '-SelfTest needs two identical programs.' }
@@ -78,23 +86,29 @@ $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
 $folder = Join-Path $LogDir "$stamp-$($a.Name)-vs-$($b.Name)"
 New-Item -ItemType Directory -Force $folder | Out-Null
 
+# Versions without the option must not be sent it.
+$newOptions = if ($NewThreads -gt 1) { "option.Threads=$NewThreads" }
+$baseOptions = if ($BaseThreads -gt 1) { "option.Threads=$BaseThreads" }
+# Pinned to cores, or Windows puts two engines on one core and slows both. With
+# several threads that would squeeze them onto the same core instead.
+$affinity = if ($threads -eq 1) { '-use-affinity' }
+
 $options = @(
-    '-engine', "cmd=$($a.Path)", 'name=new'
-    '-engine', "cmd=$($b.Path)", 'name=base'
+    '-engine', "cmd=$($a.Path)", 'name=new', $newOptions
+    '-engine', "cmd=$($b.Path)", 'name=base', $baseOptions
     '-each', "tc=$Tc"
     '-openings', "file=$book", 'format=pgn', 'order=random'
     '-srand', $Seed
     '-rounds', $MaxRounds, '-repeat'
-    # Pinned to cores, or Windows puts two engines on one core and slows both.
-    '-concurrency', $Concurrency, '-use-affinity'
+    '-concurrency', $Concurrency, $affinity
     '-sprt', "elo0=$Elo0", "elo1=$Elo1", "alpha=$Alpha", "beta=$Beta"
     '-ratinginterval', 50
     '-pgnout', "file=$folder\games.pgn", 'nodes=true', 'timeleft=true'
     '-config', "outname=$folder\config.json"
-)
+) | Where-Object { $null -ne $_ }
 @(
-    "new:  $($a.Name)  bench $($a.Bench)  sha256 $($a.Hash)"
-    "base: $($b.Name)  bench $($b.Bench)  sha256 $($b.Hash)"
+    "new:  $($a.Name)  threads $NewThreads  bench $($a.Bench)  sha256 $($a.Hash)"
+    "base: $($b.Name)  threads $BaseThreads  bench $($b.Bench)  sha256 $($b.Hash)"
     "fastchess $($options -join ' ')"
 ) | Set-Content -Encoding utf8 (Join-Path $folder 'settings.txt')
 Get-Content (Join-Path $folder 'settings.txt')
