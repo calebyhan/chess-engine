@@ -11,6 +11,7 @@ use crate::time::Budget;
 use crate::types::{Move, PieceType};
 use std::cmp::Reverse;
 use std::fmt;
+use std::sync::LazyLock;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
@@ -167,6 +168,22 @@ struct Searcher<'a> {
     killers: [[Option<Move>; 2]; MAX_PLY],
     /// The ply reached by passing the turn, where passing again is pointless.
     passed_at: Option<usize>,
+}
+
+/// How many plies to take off the first search of the quiet move at `index`.
+/// Grows slowly with depth and with how late the move comes. Never reaches the
+/// whole depth.
+fn late_move_reduction(depth: u32, index: usize, wide_window: bool) -> u32 {
+    static TABLE: LazyLock<[[u8; 64]; 64]> = LazyLock::new(|| {
+        std::array::from_fn(|depth| {
+            std::array::from_fn(|index| {
+                let product = (depth.max(1) as f64).ln() * (index.max(1) as f64).ln();
+                (0.75 + product / 2.25) as u8
+            })
+        })
+    });
+    let table = u32::from(TABLE[depth.min(63) as usize][index.min(63)]);
+    table.saturating_sub(u32::from(wide_window)).min(depth - 2)
 }
 
 /// Whether a move changes material: a capture or a promotion.
@@ -330,6 +347,7 @@ impl Searcher<'_> {
         moves.sort_by_key(|&m| Reverse(self.move_rank(m, first, ply)));
 
         let original_alpha = alpha;
+        let reduce = depth >= 3 && !in_check && !self.limits.full_width;
         let mut best = -INFINITY;
         let mut best_move = None;
         for (i, &m) in moves.iter().enumerate() {
@@ -338,7 +356,21 @@ impl Searcher<'_> {
             // better, which a window of one point does cheaply.
             let mut score = alpha + 1;
             if i > 0 {
-                score = -self.negamax(-alpha - 1, -alpha, depth - 1, ply + 1);
+                // Late quiet moves are rarely best, so look less deeply first.
+                let reduction = if reduce && i >= 3 && !is_forcing(m) {
+                    let quiet_check = !self.game.position().checkers().is_empty();
+                    if quiet_check {
+                        0
+                    } else {
+                        late_move_reduction(depth, i, beta - original_alpha > 1)
+                    }
+                } else {
+                    0
+                };
+                score = -self.negamax(-alpha - 1, -alpha, depth - 1 - reduction, ply + 1);
+                if reduction > 0 && score > alpha && !self.aborted {
+                    score = -self.negamax(-alpha - 1, -alpha, depth - 1, ply + 1);
+                }
             }
             if i == 0 || (score > alpha && score < beta && !self.aborted) {
                 score = -self.negamax(-beta, -alpha, depth - 1, ply + 1);
