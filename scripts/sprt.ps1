@@ -21,6 +21,8 @@ param(
     # SPRT has not decided.
     [int] $MaxRounds = 20000,
     [int] $Seed = (Get-Random -Maximum 1000000),
+    # Allow a version to play itself, to check the setup.
+    [switch] $SelfTest,
     [string] $LogDir = 'D:\chess-engine\matches'
 )
 $ErrorActionPreference = 'Stop'
@@ -48,10 +50,12 @@ function Get-Engine([string] $version) {
         if ($LASTEXITCODE) { throw "Could not export $commit." }
         Expand-Archive -Force $archive $source
         Push-Location $source
-        try { cargo build --release --quiet --bin chess-engine --target-dir (Join-Path $builds 'target') }
+        # Each version needs its own target folder. In a shared one, Cargo can take
+        # the second version for already built and hand back the first.
+        try { cargo build --release --quiet --bin chess-engine --target-dir target }
         finally { Pop-Location }
         if ($LASTEXITCODE) { throw "Could not build $commit." }
-        Copy-Item (Join-Path $builds 'target\release\chess-engine.exe') $program
+        Copy-Item (Join-Path $source 'target\release\chess-engine.exe') $program
         Remove-Item $archive
         Remove-Item -Recurse $source
     }
@@ -63,7 +67,12 @@ $b = Get-Engine $Base
 foreach ($engine in $a, $b) {
     $engine.Bench = & $engine.Path bench
     if ($LASTEXITCODE -or -not $engine.Bench) { throw "$($engine.Path) does not run." }
+    $engine.Hash = (Get-FileHash $engine.Path).Hash
 }
+if ($a.Hash -eq $b.Hash) {
+    if (-not $SelfTest) { throw 'Both programs are identical. Pass -SelfTest if that is intended.' }
+}
+elseif ($SelfTest) { throw '-SelfTest needs two identical programs.' }
 
 $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
 $folder = Join-Path $LogDir "$stamp-$($a.Name)-vs-$($b.Name)"
@@ -84,8 +93,8 @@ $options = @(
     '-config', "outname=$folder\config.json"
 )
 @(
-    "new:  $($a.Name)  bench $($a.Bench)  sha256 $((Get-FileHash $a.Path).Hash)"
-    "base: $($b.Name)  bench $($b.Bench)  sha256 $((Get-FileHash $b.Path).Hash)"
+    "new:  $($a.Name)  bench $($a.Bench)  sha256 $($a.Hash)"
+    "base: $($b.Name)  bench $($b.Bench)  sha256 $($b.Hash)"
     "fastchess $($options -join ' ')"
 ) | Set-Content -Encoding utf8 (Join-Path $folder 'settings.txt')
 Get-Content (Join-Path $folder 'settings.txt')
