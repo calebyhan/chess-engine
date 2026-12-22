@@ -2,6 +2,55 @@
 
 Newest first. Each entry gives the change, its test result and the commit.
 
+## Phase 3: testing setup (2026-12-22)
+
+| Change | Test result | Commit |
+|---|---|---|
+| Build each version under test in its own folder; refuse identical programs | The two versions now differ in checksum and bench count | `67154ce` |
+| Report the final line when a search is cut short | All 34 tests pass in release. Bench unchanged at 20484750 | `218503b` |
+| Scripts to install fastchess and run SPRT matches | Engine passes all 40 fastchess compliance checks | `2b64c2a` |
+
+### Settings
+
+- **Runner:** fastchess 1.8.3-alpha. **Book:** `8moves_v3.pgn` (34,700 balanced
+  openings), random order. `scripts/setup.ps1` installs both and checks their SHA-256.
+- **Clock:** 2 s plus 20 ms per move. Each opening is played twice, with colours swapped.
+- **SPRT:** normalised Elo bounds [0, 10], alpha and beta 0.05.
+- **Games at once:** 6, each pinned to a core.
+- Usage: `scripts\sprt.ps1 -New <revision> -Base <revision>`. Games, log and
+  settings go to `D:\chess-engine\matches`.
+
+### Results
+
+| Match | Games | Wins / losses / draws | Elo | Outcome |
+|---|---|---|---|---|
+| `75a5972` against itself | 7,742 | 3138 / 3134 / 1470 | +0.2 ± 4.6 | No gain (H0 accepted), 2 h 13 min |
+| `weakened-eval` (queen worth 600, not 950) against `218503b` | 244 | 58 / 152 / 34 | -141 ± 40 | Rejected (H0 accepted), 4 min |
+
+An earlier weakened match was stopped after about 3,400 games and does not
+count: a shared build folder had given both sides the same program.
+
+### Timing
+
+Median speed while thinking, and the lowest clock after any move, at 2 s plus 20 ms:
+
+| Games at once | Pinned | Nodes/s | Lowest clock | Losses on time |
+|---|---|---|---|---|
+| 1 | no | 5.72 M | 51 ms | 0 |
+| 6 | no | 3.73 M | 51 ms | 0 |
+| 6 | yes | 5.28 M | 51 ms | 0 |
+| 8 | yes | 4.59 M | 51 ms | 1 of 24 games |
+
+These were short runs. In the matches, 18 of 7,742 games were lost on time in the
+first and 1 of 244 in the second. 17 of the 18 fell in two short stretches, which
+suggests other activity on the PC. The cause is not confirmed.
+
+### Known issue
+
+Quiescence does not check for repetition after a reply to a check, so a reported
+line can run past a threefold repetition. Fixing it changes the search, so it
+needs its own SPRT.
+
 ## Phase 2: a playing engine (2026-12-21)
 
 | Change | Test result | Commit |
