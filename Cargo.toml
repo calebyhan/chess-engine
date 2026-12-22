@@ -9,3 +9,7 @@ publish = false
 [profile.release]
 lto = "fat"
 codegen-units = 1
+
+# Light optimisation keeps debug tests quick; debug assertions stay on.
+[profile.dev]
+opt-level = 1

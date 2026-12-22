@@ -225,27 +225,29 @@ fn find_magic(sq: usize, steps: &[Step; 4], table: &mut Vec<Bitboard>, rng: &mut
         *rng = state;
         value
     };
-    // A slider always attacks something, so 0 can mark an unused slot.
-    let mut slots = vec![0u64; size];
-    loop {
+    // Each slot holds the attempt that last wrote it, so a failed attempt does not
+    // have to clear the table.
+    let mut slots = vec![(0u32, 0u64); size];
+    for attempt in 1.. {
         let magic = Magic {
             mask,
             factor: next() & next() & next(),
             shift: 64 - mask.count_ones(),
             offset: table.len() as u32,
         };
-        slots.fill(0);
         let works = cases.iter().all(|&(occupied, attacks)| {
             let slot = &mut slots[magic.slot(occupied)];
-            let free = *slot == 0 || *slot == attacks;
-            *slot = attacks;
+            let free = slot.0 != attempt || slot.1 == attacks;
+            *slot = (attempt, attacks);
             free
         });
         if works {
-            table.extend(slots.iter().map(|&a| Bitboard(a)));
+            // Slots no occupancy maps to are never read.
+            table.extend(slots.iter().map(|s| Bitboard(s.1)));
             return magic;
         }
     }
+    unreachable!("the search only ends by finding a magic")
 }
 
 #[inline(always)]
