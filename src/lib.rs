@@ -10,6 +10,7 @@ pub mod movegen;
 pub mod perft;
 pub mod position;
 pub mod search;
+pub mod table;
 pub mod time;
 pub mod types;
 pub mod uci;

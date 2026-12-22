@@ -71,8 +71,10 @@ fn handshake_and_quit() {
     let mut e = Engine::start();
     e.send("uci");
     e.expect("id name ");
+    e.expect("option name Hash ");
     e.expect("option name Move Overhead ");
     e.expect("uciok");
+    e.send("setoption name Hash value 8");
     e.send("setoption name Move Overhead value 50");
     e.send("isready");
     assert_eq!(e.lines.recv_timeout(PATIENCE).unwrap(), "readyok");
@@ -149,6 +151,7 @@ fn bad_input_is_reported_and_survived() {
         "go depth",
         "go sideways 3",
         "setoption name Unknown value 1",
+        "setoption name Hash value lots",
         "flibble",
     ] {
         e.send(bad);

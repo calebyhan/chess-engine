@@ -4,6 +4,7 @@
 
 use crate::game::Game;
 use crate::search::{Limits, search};
+use crate::table::{DEFAULT_MEGABYTES, Table};
 use std::sync::atomic::AtomicBool;
 use std::time::{Duration, Instant};
 
@@ -27,6 +28,7 @@ const POSITIONS: [&str; 12] = [
 ];
 
 pub fn bench(depth: u32) -> (u64, Duration) {
+    let mut table = Table::new(DEFAULT_MEGABYTES);
     let start = Instant::now();
     let stop = AtomicBool::new(false);
     let limits = Limits {
@@ -37,7 +39,8 @@ pub fn bench(depth: u32) -> (u64, Duration) {
         .iter()
         .map(|fen| {
             let game = Game::new(fen.parse().expect("bench positions are valid"));
-            search(game, limits, Instant::now(), &stop, &mut |_| {}).nodes
+            table.clear();
+            search(game, limits, &table, Instant::now(), &stop, &mut |_| {}).nodes
         })
         .sum();
     (nodes, start.elapsed())

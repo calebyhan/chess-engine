@@ -216,6 +216,18 @@ impl Move {
         Move(from.index() as u16 | (to.index() as u16) << 6 | kind << 12)
     }
 
+    /// The move as a number, never zero for a real move.
+    #[inline(always)]
+    pub const fn to_bits(self) -> u16 {
+        self.0
+    }
+
+    /// The reverse of `to_bits`, with zero meaning no move.
+    #[inline(always)]
+    pub const fn from_bits(bits: u16) -> Option<Move> {
+        if bits == 0 { None } else { Some(Move(bits)) }
+    }
+
     #[inline(always)]
     pub const fn from(self) -> Square {
         Square((self.0 & 63) as u8)

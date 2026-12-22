@@ -7,6 +7,7 @@ use crate::bench;
 use crate::game::Game;
 use crate::position::Position;
 use crate::search::{Limits, search};
+use crate::table::{DEFAULT_MEGABYTES, Table};
 use crate::time::Clock;
 use std::io::{self, BufRead, Write};
 use std::sync::Arc;
@@ -18,6 +19,7 @@ const NAME: &str = concat!("chess-engine ", env!("CARGO_PKG_VERSION"));
 const AUTHOR: &str = "calebyhan";
 const DEFAULT_OVERHEAD_MS: u64 = 10;
 const MAX_OVERHEAD_MS: u64 = 5_000;
+const MAX_MEGABYTES: usize = 65_536;
 
 /// Prints one line. Errors are ignored: they mean the other side has gone, and
 /// the closed input ends the program.
@@ -31,6 +33,7 @@ fn send(line: impl std::fmt::Display) {
 pub fn run() {
     let mut engine = Engine {
         game: Game::new(Position::startpos()),
+        table: Arc::new(Table::new(DEFAULT_MEGABYTES)),
         overhead: Duration::from_millis(DEFAULT_OVERHEAD_MS),
         stop: Arc::new(AtomicBool::new(false)),
         thread: None,
@@ -46,6 +49,7 @@ pub fn run() {
 
 struct Engine {
     game: Game,
+    table: Arc<Table>,
     overhead: Duration,
     stop: Arc<AtomicBool>,
     thread: Option<JoinHandle<()>>,
@@ -63,6 +67,9 @@ impl Engine {
             "uci" => {
                 send(format_args!("id name {NAME}\nid author {AUTHOR}"));
                 send(format_args!(
+                    "option name Hash type spin default {DEFAULT_MEGABYTES} min 1 max {MAX_MEGABYTES}"
+                ));
+                send(format_args!(
                     "option name Move Overhead type spin default {DEFAULT_OVERHEAD_MS} min 0 max {MAX_OVERHEAD_MS}"
                 ));
                 send("uciok");
@@ -75,6 +82,7 @@ impl Engine {
             "ucinewgame" => {
                 self.finish_search();
                 self.game = Game::new(Position::startpos());
+                self.table_mut().clear();
             }
             "setoption" => self.set_option(args),
             "position" => {
@@ -104,14 +112,35 @@ impl Engine {
     }
 
     fn set_option(&mut self, args: &[&str]) {
+        self.finish_search();
+        // Names may contain spaces: name <words> value <number>.
         let text = args.join(" ").to_ascii_lowercase();
-        match text.strip_prefix("name move overhead value ") {
-            Some(value) => match value.parse::<u64>() {
-                Ok(ms) => self.overhead = Duration::from_millis(ms.min(MAX_OVERHEAD_MS)),
-                Err(_) => send("info string bad value for Move Overhead"),
-            },
-            None => send("info string unknown option"),
+        let parts = text
+            .strip_prefix("name ")
+            .and_then(|rest| rest.split_once(" value "));
+        let Some((name, value)) = parts else {
+            return send("info string expected 'name' and 'value'");
+        };
+        let Ok(number) = value.trim().parse::<u64>() else {
+            return send(format_args!("info string bad value for {name}"));
+        };
+        match name {
+            "hash" => {
+                let megabytes = (number as usize).clamp(1, MAX_MEGABYTES);
+                // Free the old table first, so that both never exist at once.
+                self.table = Arc::new(Table::new(0));
+                self.table = Arc::new(Table::new(megabytes));
+            }
+            "move overhead" => {
+                self.overhead = Duration::from_millis(number.min(MAX_OVERHEAD_MS));
+            }
+            _ => send(format_args!("info string unknown option '{name}'")),
         }
+    }
+
+    /// Only the search thread shares the table, so it must have finished.
+    fn table_mut(&mut self) -> &mut Table {
+        Arc::get_mut(&mut self.table).expect("no search is running")
     }
 
     fn start_search(&mut self, go: Go, received: Instant) {
@@ -125,11 +154,13 @@ impl Engine {
         };
         self.stop.store(false, Ordering::Relaxed);
         let stop = Arc::clone(&self.stop);
+        self.table_mut().start_search();
+        let table = Arc::clone(&self.table);
         let handle = thread::Builder::new()
             .name("search".into())
             .stack_size(16 << 20)
             .spawn(move || {
-                let result = search(game, limits, received, &stop, &mut |report| {
+                let result = search(game, limits, &table, received, &stop, &mut |report| {
                     send(format_args!("info {report}"));
                 });
                 // After `go infinite` the answer must wait for `stop`.

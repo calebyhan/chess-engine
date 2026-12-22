@@ -1,12 +1,12 @@
 //! Iterative-deepening alpha-beta search with quiescence.
 //!
-//! Deliberately plain. The main search tries only the previous iteration's best
-//! line first. Quiescence also orders captures, because without that it does not
-//! finish in open positions. Everything else waits for Phase 4, where each
-//! addition is tested on its own.
+//! The main search looks positions up in the transposition table and tries the
+//! table's move first. Quiescence orders captures, because without that it does
+//! not finish in open positions. Each further addition is tested on its own.
 
 use crate::eval::evaluate;
 use crate::game::Game;
+use crate::table::{Bound, Entry, Table};
 use crate::time::Budget;
 use crate::types::{Move, PieceType};
 use std::cmp::Reverse;
@@ -19,7 +19,8 @@ pub const MAX_DEPTH: u32 = 100;
 const INFINITY: i32 = 32_000;
 /// Being mated in n plies scores -(MATE - n).
 pub const MATE: i32 = 30_000;
-const MATE_BOUND: i32 = MATE - MAX_PLY as i32;
+/// Scores at least this far from zero are mates.
+pub const MATE_BOUND: i32 = MATE - MAX_PLY as i32;
 
 #[derive(Clone, Copy, Default, Debug)]
 pub struct Limits {
@@ -35,6 +36,7 @@ pub struct Report<'a> {
     pub score: i32,
     pub nodes: u64,
     pub elapsed: Duration,
+    pub table_used: usize,
     pub pv: &'a [Move],
 }
 
@@ -51,9 +53,10 @@ impl fmt::Display for Report<'_> {
         let nps = self.nodes as f64 / self.elapsed.as_secs_f64().max(1e-6);
         write!(
             f,
-            " nodes {} nps {:.0} time {} pv",
+            " nodes {} nps {:.0} hashfull {} time {} pv",
             self.nodes,
             nps,
+            self.table_used,
             self.elapsed.as_millis()
         )?;
         self.pv.iter().try_for_each(|m| write!(f, " {m}"))
@@ -73,6 +76,7 @@ pub struct SearchResult {
 pub fn search(
     game: Game,
     limits: Limits,
+    table: &Table,
     start: Instant,
     stop: &AtomicBool,
     report: &mut dyn FnMut(&Report),
@@ -89,6 +93,7 @@ pub fn search(
     let mut s = Searcher {
         game,
         limits,
+        table,
         start,
         stop,
         aborted: false,
@@ -97,12 +102,10 @@ pub fn search(
         lines: vec![Vec::new(); MAX_PLY + 2],
         root_score: 0,
         previous: Vec::new(),
-        on_previous: false,
     };
     for depth in 1..=limits.depth.unwrap_or(MAX_DEPTH).clamp(1, MAX_DEPTH) {
         s.lines[0].clear();
         s.selective_depth = 0;
-        s.on_previous = true;
         let score = s.negamax(-INFINITY, INFINITY, depth, 0);
         let elapsed = start.elapsed();
         let mut send = |depth, score, pv| {
@@ -112,6 +115,7 @@ pub fn search(
                 score,
                 nodes: s.nodes,
                 elapsed,
+                table_used: table.permille_used(),
                 pv,
             });
         };
@@ -142,6 +146,7 @@ pub fn search(
 struct Searcher<'a> {
     game: Game,
     limits: Limits,
+    table: &'a Table,
     start: Instant,
     stop: &'a AtomicBool,
     aborted: bool,
@@ -153,8 +158,6 @@ struct Searcher<'a> {
     root_score: i32,
     /// Best line of the last finished iteration.
     previous: Vec<Move>,
-    /// Whether the current node lies on `previous`.
-    on_previous: bool,
 }
 
 impl Searcher<'_> {
@@ -218,6 +221,26 @@ impl Searcher<'_> {
         if ply > 0 && self.game.position().has_insufficient_material() {
             return 0;
         }
+
+        let hash = self.game.position().hash();
+        let entry = self.table.get(hash, ply);
+        // Stored scores know nothing of the fifty-move rule, so distrust them
+        // when it is near.
+        if let Some(e) = entry
+            && ply > 0
+            && e.depth >= depth
+            && self.game.position().halfmove_clock() < 90
+        {
+            let decided = match e.bound {
+                Bound::Exact => true,
+                Bound::Lower => e.score >= beta,
+                Bound::Upper => e.score <= alpha,
+            };
+            if decided {
+                return e.score;
+            }
+        }
+
         let mut moves = self.game.position().legal_moves();
         if moves.is_empty() {
             return self.no_moves_score(ply);
@@ -227,21 +250,23 @@ impl Searcher<'_> {
             return 0;
         }
 
-        if self.on_previous {
-            let expected = self.previous.get(ply);
-            match moves.iter().position(|m| Some(m) == expected) {
-                Some(i) => moves[..=i].rotate_right(1),
-                None => self.on_previous = false,
-            }
+        // At the root, the last iteration's choice must come first, so that an
+        // unfinished iteration cannot settle on something worse.
+        let first = match self.previous.first() {
+            Some(&m) if ply == 0 => Some(m),
+            _ => entry.and_then(|e| e.best),
+        };
+        if let Some(i) = moves.iter().position(|&m| Some(m) == first) {
+            moves[..=i].rotate_right(1);
         }
 
+        let original_alpha = alpha;
         let mut best = -INFINITY;
+        let mut best_move = None;
         for &m in moves.iter() {
             let undo = self.game.make(m);
             let score = -self.negamax(-beta, -alpha, depth - 1, ply + 1);
             self.game.unmake(m, undo);
-            // Only the first path down follows the previous line.
-            self.on_previous = false;
             if self.aborted {
                 return 0;
             }
@@ -249,6 +274,7 @@ impl Searcher<'_> {
                 best = score;
                 if score > alpha {
                     alpha = score;
+                    best_move = Some(m);
                     self.record_line(m, ply);
                     if ply == 0 {
                         self.root_score = score;
@@ -259,6 +285,20 @@ impl Searcher<'_> {
                 }
             }
         }
+        let bound = if best >= beta {
+            Bound::Lower
+        } else if best > original_alpha {
+            Bound::Exact
+        } else {
+            Bound::Upper
+        };
+        let entry = Entry {
+            best: best_move,
+            score: best,
+            depth,
+            bound,
+        };
+        self.table.put(hash, ply, entry);
         best
     }
 

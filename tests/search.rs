@@ -2,6 +2,7 @@ use chess_engine::bench::bench;
 use chess_engine::eval::evaluate;
 use chess_engine::game::Game;
 use chess_engine::search::{Limits, MATE, SearchResult, search};
+use chess_engine::table::Table;
 use chess_engine::types::Color;
 use std::sync::atomic::AtomicBool;
 use std::time::Instant;
@@ -10,9 +11,13 @@ fn game(fen: &str) -> Game {
     Game::new(fen.parse().unwrap())
 }
 
-fn run(game: Game, limits: Limits) -> SearchResult {
+fn run_with(game: Game, limits: Limits, table: &Table) -> SearchResult {
     let stop = AtomicBool::new(false);
-    search(game, limits, Instant::now(), &stop, &mut |_| {})
+    search(game, limits, table, Instant::now(), &stop, &mut |_| {})
+}
+
+fn run(game: Game, limits: Limits) -> SearchResult {
+    run_with(game, limits, &Table::new(1))
 }
 
 fn to_depth(game: Game, depth: u32) -> SearchResult {
@@ -76,7 +81,12 @@ fn alpha_beta_scores_equal_plain_minimax() {
     ] {
         for depth in 1..=depth {
             let expected = minimax(&mut game(fen), depth, 0);
-            let found = to_depth(game(fen), depth).score;
+            // Without a table, which mixes in results from other depths.
+            let limits = Limits {
+                depth: Some(depth),
+                ..Limits::default()
+            };
+            let found = run_with(game(fen), limits, &Table::new(0)).score;
             assert_eq!(found, expected, "{fen} at depth {depth}");
         }
     }
@@ -186,4 +196,16 @@ fn evaluation_is_symmetric() {
     assert!(evaluate(queen_up.position()) > 800);
     let queen_down = game("4k3/8/8/8/8/8/8/Q3K3 b - - 0 1");
     assert!(evaluate(queen_down.position()) < -800);
+}
+
+/// Won only by a long king walk, which takes a table to see this quickly.
+#[test]
+fn table_solves_a_deep_pawn_ending() {
+    let limits = Limits {
+        nodes: Some(20_000_000),
+        ..Limits::default()
+    };
+    let fine = game("8/k7/3p4/p2P1p2/P2P1P2/8/8/K7 w - - 0 1");
+    let result = run_with(fine, limits, &Table::new(16));
+    assert_eq!(result.best.unwrap().to_string(), "a1b1");
 }
