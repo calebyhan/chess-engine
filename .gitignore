@@ -1,0 +1,20 @@
+# Build output
+/target/
+
+# Profiling and debugging leftovers
+*.pdb
+*.profraw
+
+# Editor and OS files
+.vscode/
+.idea/
+Thumbs.db
+Desktop.ini
+
+# Secrets (the Lichess token must never be committed)
+.env
+*.token
+
+# Training data, networks and match logs live outside Git
+/data/
+/logs/
