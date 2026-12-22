@@ -296,9 +296,17 @@ impl Searcher<'_> {
         let original_alpha = alpha;
         let mut best = -INFINITY;
         let mut best_move = None;
-        for &m in moves.iter() {
+        for (i, &m) in moves.iter().enumerate() {
             let undo = self.game.make(m);
-            let score = -self.negamax(-beta, -alpha, depth - 1, ply + 1);
+            // Once a good move is known, the others need only be shown to be no
+            // better, which a window of one point does cheaply.
+            let mut score = alpha + 1;
+            if i > 0 {
+                score = -self.negamax(-alpha - 1, -alpha, depth - 1, ply + 1);
+            }
+            if i == 0 || (score > alpha && score < beta && !self.aborted) {
+                score = -self.negamax(-beta, -alpha, depth - 1, ply + 1);
+            }
             self.game.unmake(m, undo);
             if self.aborted {
                 return 0;
