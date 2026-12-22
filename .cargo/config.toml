@@ -1,0 +1,4 @@
+# Build for the CPU of the machine doing the build, so popcount and bit-scan
+# compile to single instructions. Binaries may not run on older CPUs.
+[build]
+rustflags = ["-C", "target-cpu=native"]
