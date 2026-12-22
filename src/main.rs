@@ -1,10 +1,14 @@
+use chess_engine::bench;
 use chess_engine::perft::{divide, perft, perft_full};
 use chess_engine::position::Position;
+use chess_engine::uci;
 use std::process::ExitCode;
 use std::time::Instant;
 
 const USAGE: &str = "\
 Usage:
+  chess-engine                        speak UCI on standard input and output
+  chess-engine bench [depth]          count nodes in a fixed set of searches
   chess-engine perft <depth> [fen]    count leaf positions, counting moves at the last ply
   chess-engine full <depth> [fen]     same count, playing every move
   chess-engine divide <depth> [fen]   count below each legal move
@@ -13,6 +17,10 @@ The FEN defaults to the start position.";
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
+    if args.is_empty() {
+        uci::run();
+        return ExitCode::SUCCESS;
+    }
     match run(&args) {
         Ok(()) => ExitCode::SUCCESS,
         Err(message) => {
@@ -23,6 +31,14 @@ fn main() -> ExitCode {
 }
 
 fn run(args: &[String]) -> Result<(), String> {
+    if args[0] == "bench" && args.len() <= 2 {
+        let depth = match args.get(1) {
+            Some(d) => d.parse().map_err(|_| format!("bad depth '{d}'"))?,
+            None => bench::DEFAULT_DEPTH,
+        };
+        uci::print_bench(depth);
+        return Ok(());
+    }
     let [command, depth, fen @ ..] = args else {
         return Err(USAGE.into());
     };

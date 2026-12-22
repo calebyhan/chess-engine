@@ -1,0 +1,44 @@
+//! A fixed-depth search over fixed positions. The node count is the same on
+//! every run and every machine, so it changes only when the search or the
+//! evaluation does.
+
+use crate::game::Game;
+use crate::search::{Limits, search};
+use std::sync::atomic::AtomicBool;
+use std::time::{Duration, Instant};
+
+pub const DEFAULT_DEPTH: u32 = 4;
+
+/// Openings, middlegames and endgames, including checks, promotions, a
+/// stalemate trick and a position close to the fifty-move limit.
+const POSITIONS: [&str; 12] = [
+    "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+    "r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1",
+    "8/2p5/3p4/KP5r/1R3p1k/8/4P1P1/8 w - - 0 1",
+    "r3k2r/Pppp1ppp/1b3nbN/nP6/BBP1P3/q4N2/Pp1P2PP/R2Q1RK1 w kq - 0 1",
+    "rnbq1k1r/pp1Pbppp/2p5/8/2B5/8/PPP1NnPP/RNBQK2R w KQ - 1 8",
+    "r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R b KQkq - 3 3",
+    "rnbqkb1r/pp2pppp/3p1n2/8/3NP3/8/PPP2PPP/RNBQKB1R w KQkq - 1 5",
+    "2r3k1/pp3ppp/4p3/3pP3/3P4/1P3N2/P4PPP/2R3K1 b - - 0 22",
+    "8/8/1p1k4/p1p2p2/P1P2P2/1P1K4/8/8 w - - 4 45",
+    "8/5k2/8/8/8/8/4K1P1/7R w - - 90 80",
+    "7k/5Q2/8/8/8/8/6PK/8 b - - 0 1",
+    "4k3/P6P/8/8/8/8/p6p/4K3 w - - 0 1",
+];
+
+pub fn bench(depth: u32) -> (u64, Duration) {
+    let start = Instant::now();
+    let stop = AtomicBool::new(false);
+    let limits = Limits {
+        depth: Some(depth),
+        ..Limits::default()
+    };
+    let nodes = POSITIONS
+        .iter()
+        .map(|fen| {
+            let game = Game::new(fen.parse().expect("bench positions are valid"));
+            search(game, limits, Instant::now(), &stop, &mut |_| {}).nodes
+        })
+        .sum();
+    (nodes, start.elapsed())
+}

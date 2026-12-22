@@ -5,7 +5,7 @@ use crate::attacks;
 use crate::bitboard::Bitboard;
 use crate::position::Position;
 use crate::types::{CastlingRights, Color, Move, PieceType, Square};
-use std::ops::Deref;
+use std::ops::{Deref, DerefMut};
 
 /// A fixed-size list of moves. No position reachable in a game has more than
 /// 218 legal moves, and FEN parsing rejects impossible piece sets.
@@ -42,6 +42,13 @@ impl Deref for MoveList {
     #[inline(always)]
     fn deref(&self) -> &[Move] {
         &self.moves[..self.len]
+    }
+}
+
+impl DerefMut for MoveList {
+    #[inline(always)]
+    fn deref_mut(&mut self) -> &mut [Move] {
+        &mut self.moves[..self.len]
     }
 }
 
