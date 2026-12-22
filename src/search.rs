@@ -306,6 +306,15 @@ impl Searcher<'_> {
         let selective =
             beta - alpha == 1 && !in_check && beta.abs() < MATE_BOUND && !self.limits.full_width;
 
+        // So far ahead that the opponent is unlikely to catch up in the few
+        // plies left.
+        if selective && depth <= 6 {
+            let eval = evaluate(pos);
+            if eval - 80 * depth as i32 >= beta {
+                return eval;
+            }
+        }
+
         // If passing the turn is already good enough, a real move surely is.
         // Not so with only pawns left, where having to move can lose.
         if selective
