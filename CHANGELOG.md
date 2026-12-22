@@ -2,6 +2,43 @@
 
 Newest first. Each entry gives the change, its test result and the commit.
 
+## Phase 2: a playing engine (2026-12-21)
+
+| Change | Test result | Commit |
+|---|---|---|
+| Self-play runner that checks legality and clocks | Reports time losses with 1 ms clocks, and a killed engine as a crash | `7ac6b61` |
+| Search, evaluation, draw detection, time management, UCI, `bench` | All 34 tests pass in release. Perft counts unchanged | `0b15d13` |
+
+### 1,000 self-play games at `7ac6b61`
+
+1 s per side plus 10 ms per move, 7 games at once, 8 random opening plies, seed
+2026. No crashes, hangs, illegal moves, illegal reported lines or time losses.
+It took 427 s. Reproduce with
+`cargo run --release --bin selfplay -- 1000 7 1000 10 2026` after
+`cargo build --release`.
+
+| Result | Games |
+|---|---|
+| White mates | 521 |
+| Black mates | 350 |
+| Draw by repetition | 80 |
+| Draw by insufficient material | 30 |
+| Draw by the fifty-move rule | 19 |
+
+Average length 119 plies. The lowest clock after any move was 4.7 ms, so clocks
+faster than this may need a larger `Move Overhead`.
+
+### Bench
+
+`chess-engine bench` (depth 4, 12 positions): **20484750 nodes**, about 4.2 M
+nodes/s on the i7-10700F.
+
+### Departure from the plan
+
+Quiescence orders captures by victim and attacker, which the plan lists under
+Phase 4. Without it, the Kiwipete position did not finish depth 1 in 3 s. The
+main search still has no capture ordering.
+
 ## Phase 1: move generation (2026-12-21)
 
 | Change | Test result | Commit |
