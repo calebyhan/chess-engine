@@ -4,6 +4,7 @@ pub mod attacks;
 pub mod bench;
 pub mod bitboard;
 pub mod eval;
+pub mod exchange;
 pub mod fen;
 pub mod game;
 pub mod movegen;

@@ -5,6 +5,7 @@
 //! addition is tested on its own.
 
 use crate::eval::evaluate;
+use crate::exchange::exchange;
 use crate::game::Game;
 use crate::table::{Bound, Entry, Table};
 use crate::time::Budget;
@@ -485,6 +486,10 @@ impl Searcher<'_> {
         moves[..forcing].sort_unstable_by_key(|&m| Reverse(self.capture_rank(m)));
         let count = if in_check { moves.len() } else { forcing };
         for &m in &moves[..count] {
+            // A capture that loses material rarely beats standing still.
+            if !in_check && !self.limits.full_width && exchange(self.game.position(), m) < 0 {
+                continue;
+            }
             let undo = self.game.make(m);
             let score = -self.quiesce(-beta, -alpha, ply + 1);
             self.game.unmake(m, undo);
