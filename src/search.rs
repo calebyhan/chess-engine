@@ -1,8 +1,8 @@
 //! Iterative-deepening alpha-beta search with quiescence.
 //!
 //! The main search looks positions up in the transposition table and tries the
-//! table's move first. Quiescence orders captures, because without that it does
-//! not finish in open positions. Each further addition is tested on its own.
+//! table's move first, then captures by victim and attacker. Each further
+//! addition is tested on its own.
 
 use crate::eval::evaluate;
 use crate::game::Game;
@@ -196,7 +196,7 @@ impl Searcher<'_> {
         }
     }
 
-    /// Rank of a move in quiescence: most valuable victim first, then least
+    /// Rank of a capture or promotion, always above zero: most valuable victim first, then least
     /// valuable attacker. A promotion counts as winning the new piece.
     fn capture_rank(&self, m: Move) -> usize {
         let pos = self.game.position();
@@ -204,6 +204,18 @@ impl Searcher<'_> {
         // En passant lands on an empty square, but the victim is a pawn.
         let victim = value(pos.piece_on(m.to())).max(usize::from(m.is_capture()));
         (victim + value(m.promotion())) * 8 - value(pos.piece_on(m.from()))
+    }
+
+    /// Rank of a move in the main search: the table's move, then captures and
+    /// promotions, then the rest in the order they were generated.
+    fn move_rank(&self, m: Move, first: Option<Move>) -> usize {
+        if Some(m) == first {
+            usize::MAX
+        } else if m.is_capture() || m.promotion().is_some() {
+            self.capture_rank(m)
+        } else {
+            0
+        }
     }
 
     /// Best score for the side to move. Meaningless once `aborted` is set.
@@ -256,9 +268,7 @@ impl Searcher<'_> {
             Some(&m) if ply == 0 => Some(m),
             _ => entry.and_then(|e| e.best),
         };
-        if let Some(i) = moves.iter().position(|&m| Some(m) == first) {
-            moves[..=i].rotate_right(1);
-        }
+        moves.sort_by_key(|&m| Reverse(self.move_rank(m, first)));
 
         let original_alpha = alpha;
         let mut best = -INFINITY;
