@@ -2,6 +2,57 @@
 
 Newest first. Each entry gives the change, its test result and the commit.
 
+## Phase 5: first neural network (2026-12-23)
+
+The network replaces the hand-written evaluation. The search is unchanged.
+
+| Match | Games | Wins / losses / draws | Elo | Outcome | Commit |
+|---|---|---|---|---|---|
+| Network against the hand-written evaluation (`438f97f`), 2 s + 20 ms, SPRT [0, 10] | 154 | 145 / 0 / 9 | +609 ± 127 | Accepted (H1) | `340d8cd` |
+| Network against Zahak 6.2 (CCRL Blitz 2825), 10 s + 0.1 s, settings of the last rating match | 400 | 249 / 50 / 101 | +190 ± 30 | Fixed length | `340d8cd` |
+
+The first result was larger than expected, so the second match checked it against
+another engine. The old version scored -344 ± 45 there, a swing of about 534.
+It implies a rating of **about 3015 on the CCRL Blitz scale**. That rests on one
+opponent and a different clock and computer, so it could be 100 or more away.
+No game in either match was lost on time or failed otherwise.
+
+### Parts
+
+| Change | Test result | Commit |
+|---|---|---|
+| Self-play data generator (`datagen`) | Record format tests pass. 100,945,574 positions in 8 hours, about 3,500 per second | `1fbb1d8` |
+| Network trainer and its scripts | 40 superbatches in 4 min 10 s on the RTX 3060 | `9b93182` |
+| Network evaluation: incremental updates, integer arithmetic, AVX2 | Updates equal a full recount, AVX2 equals plain sums. Bench **1187998** | `340d8cd` |
+| Remove the hand-written evaluation, no longer used | Bench unchanged at 1187998 | `2d10cd2` |
+
+Data, settings and checksum of the network are in `networks/README.md`.
+
+### Trainer
+
+bullet was chosen over a small PyTorch trainer. It is made for this kind of network,
+is maintained (last change 2026-11-27 when checked), needs no Python and trained at
+about 16 million positions per second. PyTorch would have been easier to experiment
+with, but needs Python and our own data loader. The PyTorch side was judged on
+paper, not timed.
+
+### Tests changed
+
+Three tests assumed the hand-written evaluation and failed with the network. The
+rest passed unchanged, in release and debug.
+
+- The start position had to score exactly 0. The network gives 23, so the limit is
+  now 60. The check that swapped colours score the same is still exact.
+- Mates at the exact distance are now checked with `full_width`, because pruning
+  delayed a mate in two from depth 3 to depth 5. A new check requires the normal
+  search to find it by depth 6.
+- A pawn one step from promotion is searched to depth 10, was 3.
+
+### Known issues
+
+- The network misjudges very simple endings, which are rare in its data. With a bare
+  king and pawn about to promote, it scores waiting above promoting until depth 9.
+
 ## Phase 4: search improvements (2026-12-22)
 
 Each change was tested on top of everything kept before it, with the Phase 3
