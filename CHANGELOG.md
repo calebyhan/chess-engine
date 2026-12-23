@@ -2,6 +2,75 @@
 
 Newest first. Each entry gives the change, its test result and the commit.
 
+## Phase 4: search improvements (2026-12-22)
+
+Each change was tested on top of everything kept before it, with the Phase 3
+settings: 2 s plus 20 ms per move, SPRT bounds [0, 10]. Matches from principal
+variation search on were capped at 8,000 games. Reaching the cap undecided counts
+as not passing. The full release test suite passed on every kept version except
+killer moves, where it first ran on the step after. The final
+version also passed the debug suite.
+
+### Kept
+
+| Change | Games | Wins / losses / draws | Elo | Commit |
+|---|---|---|---|---|
+| Transposition table | 252 | 156 / 50 / 46 | +156 ± 41 | `2963b3c` |
+| Captures ordered by victim and attacker | 214 | 140 / 29 / 45 | +200 ± 45 | `a898376` |
+| Killer moves | 676 | 287 / 195 / 194 | +48 ± 21 | `0eb7f1c` |
+| Principal variation search | 1,634 | 612 / 515 / 507 | +21 ± 13 | `7585a42` |
+| Null move pruning | 524 | 230 / 133 / 161 | +65 ± 26 | `3113a5c` |
+| Late move reductions | 696 | 249 / 164 / 283 | +43 ± 19 | `c2942bf` |
+| Reverse futility pruning | 334 | 127 / 47 / 160 | +85 ± 26 | `59bfa43` |
+| Futility pruning | 2,704 | 731 / 637 / 1336 | +12 ± 9 | `715341a` |
+| Static exchange evaluation: skip losing captures in quiescence | 630 | 210 / 131 / 289 | +44 ± 19 | `337c084` |
+| History ordering of quiet moves, second try | 496 | 165 / 85 / 246 | +57 ± 21 | `07f23bb` |
+| Lazy SMP, 4 threads against 1 of the same version | 232 | 114 / 17 / 101 | +155 ± 30 | `fb64f43` |
+
+The Lazy SMP match ran one game at a time, not pinned to cores. With one thread
+the node counts are the same as before it.
+
+### Not kept
+
+| Change | Games | Wins / losses / draws | Elo | Outcome | Branch |
+|---|---|---|---|---|---|
+| History ordering, first try, before late move reductions | 15,522 | 5324 / 5232 / 4966 | +2 ± 4 | Rejected (H0 accepted), 4 h 21 min | `not-kept/history-first-try` |
+| Aspiration windows | 8,000 | 2781 / 2659 / 2560 | +5 ± 5 | Undecided at the cap | `not-kept/aspiration` |
+| Static exchange evaluation: try losing captures last | 850 | 180 / 244 / 426 | -26 ± 16 | Rejected (H0 accepted) | `not-kept/losing-captures-last` |
+| Notice repetitions in quiescence, bounds [-10, 0] | 8,000 | 2069 / 2120 / 3811 | -2 ± 5 | Undecided at the cap | `not-kept/quiescence-repetition` |
+
+History was tried again because late move reductions depend on move order. An
+earlier run of the repetition match was cut off after about 735 games by an app
+update. It does not count, and the match was rerun from the start.
+
+### Whole phase
+
+`fb64f43` against Phase 3 (`5899f3f`), one thread each, a fixed 300 games:
+278 wins, 1 loss, 21 draws, **+560 ± 79 Elo**. The single steps add up to more, about
+730, and gains against other engines are usually smaller again. The strength
+against other engines has not been measured.
+
+### Losses on time
+
+4 of 15,522 games in the first history match and 3 of 8,000 in the aspiration
+match, by 3 to 28 ms where checked. None in any other match.
+
+### Other changes
+
+| Change | Test result | Commit |
+|---|---|---|
+| Default bench depth 11, was 4 | **2137211 nodes** | `881dc3c` |
+| Several threads per side in `scripts/sprt.ps1` | Used for the Lazy SMP match | `b0ec87d` |
+
+The test that compares scores with plain minimax now turns off the pruning and
+reductions with `Limits::full_width`, because they trade exactness for depth.
+
+### Known issues
+
+- Quiescence still does not check for repetition after a reply to a check, so a
+  reported line can run past a threefold repetition.
+- With several threads, `nodes` and `nps` count only the first thread.
+
 ## Phase 3: testing setup (2026-12-22)
 
 | Change | Test result | Commit |
