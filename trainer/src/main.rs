@@ -1,6 +1,6 @@
 //! Trains the engine's evaluation network on self-play positions.
 //!
-//! Usage: trainer <name> <superbatches> <shuffled data file>
+//! Usage: trainer <name> <hidden> <superbatches> <shuffled data file>
 //!
 //! Checkpoints go to `data/networks`. The layout must match `src/network.rs`.
 
@@ -15,16 +15,16 @@ use bullet_lib::{
     value::{ValueTrainerBuilder, loader::DirectSequentialDataLoader},
 };
 
-const HIDDEN: usize = 128;
 const SCALE: f32 = 400.0;
 const HIDDEN_ONE: i16 = 255;
 const OUTPUT_ONE: i16 = 64;
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    let [name, superbatches, data] = &args[..] else {
-        panic!("Usage: trainer <name> <superbatches> <shuffled data file>");
+    let [name, hidden, superbatches, data] = &args[..] else {
+        panic!("Usage: trainer <name> <hidden> <superbatches> <shuffled data file>");
     };
+    let hidden: usize = hidden.parse().expect("a hidden layer size");
     let superbatches: usize = superbatches.parse().expect("a number of superbatches");
 
     let mut trainer = ValueTrainerBuilder::default()
@@ -37,14 +37,16 @@ fn main() {
             SavedFormat::id("l0w").round().quantise::<i16>(HIDDEN_ONE),
             SavedFormat::id("l0b").round().quantise::<i16>(HIDDEN_ONE),
             SavedFormat::id("l1w").round().quantise::<i16>(OUTPUT_ONE),
-            SavedFormat::id("l1b").round().quantise::<i16>(HIDDEN_ONE * OUTPUT_ONE),
+            SavedFormat::id("l1b")
+                .round()
+                .quantise::<i16>(HIDDEN_ONE * OUTPUT_ONE),
         ])
         .loss_fn(|output, target| output.sigmoid().squared_error(target))
         .build(|builder, own_inputs, other_inputs| {
-            let hidden = builder.new_affine("l0", 768, HIDDEN);
-            let output = builder.new_affine("l1", 2 * HIDDEN, 1);
-            let own = hidden.forward(own_inputs).screlu();
-            let other = hidden.forward(other_inputs).screlu();
+            let layer = builder.new_affine("l0", 768, hidden);
+            let output = builder.new_affine("l1", 2 * hidden, 1);
+            let own = layer.forward(own_inputs).screlu();
+            let other = layer.forward(other_inputs).screlu();
             output.forward(own.concat(other))
         });
 
@@ -74,5 +76,9 @@ fn main() {
         output_directory: "data/networks",
         batch_queue_size: 64,
     };
-    trainer.run(&schedule, &settings, &DirectSequentialDataLoader::new(&[data]));
+    trainer.run(
+        &schedule,
+        &settings,
+        &DirectSequentialDataLoader::new(&[data]),
+    );
 }

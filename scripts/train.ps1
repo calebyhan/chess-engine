@@ -1,6 +1,6 @@
 # Shuffles self-play data and trains a network on it.
 #
-#   scripts\train.ps1 -Name first -Data data\run-1 -Superbatches 40
+#   scripts\train.ps1 -Name first -Data data\run-1 -Superbatches 40 -Hidden 128
 #
 # The result is copied to data\networks\<name>.bin. To use it, copy it to
 # networks\net.bin and build the engine.
@@ -8,7 +8,9 @@ param(
     [Parameter(Mandatory)] [string] $Name,
     # Folders written by datagen.
     [Parameter(Mandatory)] [string[]] $Data,
-    [int] $Superbatches = 40
+    [int] $Superbatches = 40,
+    # Hidden values for each side. Must match HIDDEN in src\network.rs.
+    [int] $Hidden = 128
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot
@@ -40,7 +42,7 @@ Remove-Item $joined
 
 cargo build --release --quiet --manifest-path trainer\Cargo.toml --target-dir target\trainer
 if ($LASTEXITCODE) { throw 'Could not build the trainer.' }
-& target\trainer\release\trainer.exe $Name $Superbatches $shuffled
+& target\trainer\release\trainer.exe $Name $Hidden $Superbatches $shuffled
 if ($LASTEXITCODE) { throw 'Training failed.' }
 Copy-Item "data\networks\$Name-$Superbatches\quantised.bin" "$out.bin"
 Remove-Item $shuffled
