@@ -9,6 +9,7 @@ pub mod exchange;
 pub mod fen;
 pub mod game;
 pub mod movegen;
+pub mod network;
 pub mod perft;
 pub mod position;
 pub mod search;

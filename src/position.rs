@@ -342,7 +342,7 @@ impl Position {
 
 /// Where the captured piece stands.
 #[inline(always)]
-fn capture_square(m: Move) -> Square {
+pub(crate) fn capture_square(m: Move) -> Square {
     if m.kind() == Move::EN_PASSANT {
         m.to().en_passant_partner()
     } else {
@@ -352,7 +352,7 @@ fn capture_square(m: Move) -> Square {
 
 /// The rook's (from, to) squares if `m` is castling.
 #[inline(always)]
-fn castling_rook(m: Move) -> Option<(Square, Square)> {
+pub(crate) fn castling_rook(m: Move) -> Option<(Square, Square)> {
     match m.kind() {
         Move::CASTLE_KING => Some((m.to().offset(1), m.to().offset(-1))),
         Move::CASTLE_QUEEN => Some((m.to().offset(-2), m.to().offset(1))),

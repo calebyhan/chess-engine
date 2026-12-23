@@ -1,0 +1,321 @@
+//! Evaluation by a small neural network.
+//!
+//! Each side sees the board from its own end as 768 inputs, one per kind of
+//! piece, owner and square. A hidden layer of `HIDDEN` values is kept for each
+//! side, and a weighted sum of both gives the score for the side to move.
+//!
+//! A move changes only a few inputs, so the hidden layers are updated from
+//! those of the position before instead of being worked out from nothing.
+
+use crate::position::{Position, capture_square, castling_rook};
+use crate::types::{Color, Move, PieceType, Square};
+
+const HIDDEN: usize = 128;
+const INPUTS: usize = 768;
+/// The network's output 1.0 in centipawns.
+const SCALE: i32 = 400;
+/// What 1.0 is stored as in the hidden layer, and in the output weights.
+const HIDDEN_ONE: i32 = 255;
+const OUTPUT_ONE: i32 = 64;
+/// Keeps scores clear of mate scores.
+const MAX_SCORE: i32 = 20_000;
+
+type Hidden = [i16; HIDDEN];
+
+/// The layout of the file the trainer writes, padded to whole 64 bytes.
+#[repr(C, align(64))]
+struct Network {
+    input_weights: [Hidden; INPUTS],
+    input_bias: Hidden,
+    /// Own side first.
+    output_weights: [Hidden; 2],
+    output_bias: i16,
+}
+
+// SAFETY: any bytes are valid 16-bit integers, and `transmute` checks the size.
+static NETWORK: Network = unsafe { std::mem::transmute(*include_bytes!("../networks/net.bin")) };
+
+/// The hidden layer before its activation, as White and as Black see it.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[repr(align(64))]
+struct Accumulator([Hidden; 2]);
+
+/// One input, numbered for White and for Black.
+type Input = [u16; 2];
+
+#[inline(always)]
+fn input(color: Color, kind: PieceType, sq: Square) -> Input {
+    let base = 64 * kind.index() + sq.index();
+    let own = base as u16;
+    let other = (base + INPUTS / 2) as u16;
+    // Black sees the board upside down.
+    match color {
+        Color::White => [own, other ^ 56],
+        Color::Black => [other, own ^ 56],
+    }
+}
+
+/// The inputs a move turns on and off. Only castling turns on two.
+#[derive(Clone, Copy, Default)]
+struct Changes {
+    on: [Input; 2],
+    off: [Input; 2],
+    on_count: u8,
+    off_count: u8,
+}
+
+impl Changes {
+    fn turn_on(&mut self, input: Input) {
+        self.on[usize::from(self.on_count)] = input;
+        self.on_count += 1;
+    }
+
+    fn turn_off(&mut self, input: Input) {
+        self.off[usize::from(self.off_count)] = input;
+        self.off_count += 1;
+    }
+
+    /// Of `m`, which is about to be played in `pos`.
+    fn of(pos: &Position, m: Move) -> Changes {
+        let us = pos.side_to_move();
+        let kind = pos.piece_on(m.from()).expect("move from an empty square");
+        let mut changes = Changes::default();
+        changes.turn_off(input(us, kind, m.from()));
+        changes.turn_on(input(us, m.promotion().unwrap_or(kind), m.to()));
+        if m.is_capture() {
+            let sq = capture_square(m);
+            let captured = pos.piece_on(sq).expect("capture of an empty square");
+            changes.turn_off(input(us.flip(), captured, sq));
+        }
+        if let Some((from, to)) = castling_rook(m) {
+            changes.turn_off(input(us, PieceType::Rook, from));
+            changes.turn_on(input(us, PieceType::Rook, to));
+        }
+        changes
+    }
+}
+
+impl Accumulator {
+    const ZERO: Accumulator = Accumulator([[0; HIDDEN]; 2]);
+
+    /// Worked out from nothing but the position.
+    fn new(pos: &Position) -> Accumulator {
+        let mut acc = Accumulator([NETWORK.input_bias; 2]);
+        for color in [Color::White, Color::Black] {
+            for kind in PieceType::ALL {
+                for sq in pos.pieces(color, kind) {
+                    let input = input(color, kind, sq);
+                    for (values, i) in acc.0.iter_mut().zip(input) {
+                        let weights = &NETWORK.input_weights[usize::from(i)];
+                        for (v, w) in values.iter_mut().zip(weights) {
+                            *v += w;
+                        }
+                    }
+                }
+            }
+        }
+        acc
+    }
+
+    /// Sets this to `before` with `changes` applied, in one pass per side.
+    #[inline]
+    fn update(&mut self, before: &Accumulator, changes: &Changes) {
+        for side in 0..2 {
+            let weights = |input: Input| &NETWORK.input_weights[usize::from(input[side])];
+            let (new, old) = (&mut self.0[side], &before.0[side]);
+            let (on, off) = (weights(changes.on[0]), weights(changes.off[0]));
+            match (changes.on_count, changes.off_count) {
+                (1, 1) => {
+                    for i in 0..HIDDEN {
+                        new[i] = old[i] + on[i] - off[i];
+                    }
+                }
+                (1, 2) => {
+                    let off2 = weights(changes.off[1]);
+                    for i in 0..HIDDEN {
+                        new[i] = old[i] + on[i] - off[i] - off2[i];
+                    }
+                }
+                _ => {
+                    let (on2, off2) = (weights(changes.on[1]), weights(changes.off[1]));
+                    for i in 0..HIDDEN {
+                        new[i] = old[i] + on[i] - off[i] + on2[i] - off2[i];
+                    }
+                }
+            }
+        }
+    }
+
+    /// Centipawns for `side`, which is to move.
+    fn score(&self, side: Color) -> i32 {
+        let us = side.index();
+        let sum = output_sum(&self.0[us], &NETWORK.output_weights[0])
+            + output_sum(&self.0[us ^ 1], &NETWORK.output_weights[1]);
+        // The activation squares its input, which leaves one factor too many.
+        let output = sum / HIDDEN_ONE + i32::from(NETWORK.output_bias);
+        let score = i64::from(output) * i64::from(SCALE) / i64::from(HIDDEN_ONE * OUTPUT_ONE);
+        score.clamp(i64::from(-MAX_SCORE), i64::from(MAX_SCORE)) as i32
+    }
+}
+
+/// Sum over the hidden layer of weight times clamped value squared.
+#[cfg(any(test, not(target_feature = "avx2")))]
+fn output_sum_plain(values: &Hidden, weights: &Hidden) -> i32 {
+    let mut sum = 0;
+    for (&v, &w) in values.iter().zip(weights) {
+        let v = i32::from(v).clamp(0, HIDDEN_ONE);
+        sum += v * v * i32::from(w);
+    }
+    sum
+}
+
+#[cfg(not(target_feature = "avx2"))]
+use output_sum_plain as output_sum;
+
+/// The same sum, 16 values at a time.
+#[cfg(target_feature = "avx2")]
+#[inline]
+fn output_sum(values: &Hidden, weights: &Hidden) -> i32 {
+    use std::arch::x86_64::*;
+    const LANES: usize = 16;
+    // SAFETY: the build has AVX2, and both arrays hold a whole number of
+    // vectors. The loads do not need alignment.
+    unsafe {
+        let one = _mm256_set1_epi16(HIDDEN_ONE as i16);
+        let mut sum = _mm256_setzero_si256();
+        for i in (0..HIDDEN).step_by(LANES) {
+            let v = _mm256_loadu_si256(values.as_ptr().add(i).cast());
+            let w = _mm256_loadu_si256(weights.as_ptr().add(i).cast());
+            let v = _mm256_min_epi16(_mm256_max_epi16(v, _mm256_setzero_si256()), one);
+            // Fits 16 bits because no output weight is beyond 127, which a test
+            // checks. Multiplying by v again widens to 32 bits.
+            let product = _mm256_mullo_epi16(v, w);
+            sum = _mm256_add_epi32(sum, _mm256_madd_epi16(product, v));
+        }
+        let half = _mm_add_epi32(
+            _mm256_castsi256_si128(sum),
+            _mm256_extracti128_si256::<1>(sum),
+        );
+        let quarter = _mm_add_epi32(half, _mm_shuffle_epi32::<0b01_00_11_10>(half));
+        let last = _mm_add_epi32(quarter, _mm_shuffle_epi32::<0b10_11_00_01>(quarter));
+        _mm_cvtsi128_si32(last)
+    }
+}
+
+/// Centipawns from the point of view of the side to move.
+pub fn evaluate(pos: &Position) -> i32 {
+    Accumulator::new(pos).score(pos.side_to_move())
+}
+
+struct Step {
+    acc: Accumulator,
+    changes: Changes,
+    /// Whether `acc` has been worked out yet.
+    ready: bool,
+}
+
+/// Evaluates positions along a line of moves. Moves are only noted when made,
+/// and the hidden layers follow when a score is asked for.
+pub struct Evaluator {
+    steps: Vec<Step>,
+}
+
+impl Evaluator {
+    pub fn new(pos: &Position, capacity: usize) -> Evaluator {
+        let mut steps = Vec::with_capacity(capacity);
+        steps.push(Step {
+            acc: Accumulator::new(pos),
+            changes: Changes::default(),
+            ready: true,
+        });
+        Evaluator { steps }
+    }
+
+    /// Call before `m` is played in `pos`.
+    #[inline]
+    pub fn make(&mut self, pos: &Position, m: Move) {
+        self.steps.push(Step {
+            acc: Accumulator::ZERO,
+            changes: Changes::of(pos, m),
+            ready: false,
+        });
+    }
+
+    #[inline]
+    pub fn unmake(&mut self) {
+        self.steps.pop();
+    }
+
+    /// Centipawns for `side`, which is to move after the moves made so far.
+    pub fn evaluate(&mut self, side: Color) -> i32 {
+        let last = self.steps.len() - 1;
+        let mut from = last;
+        while !self.steps[from].ready {
+            from -= 1;
+        }
+        for i in from + 1..=last {
+            let (before, after) = self.steps.split_at_mut(i);
+            let step = &mut after[0];
+            step.acc.update(&before[i - 1].acc, &step.changes);
+            step.ready = true;
+        }
+        self.steps[last].acc.score(side)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn updates_match_starting_over() {
+        // Castling both ways, en passant, promotions and captures.
+        for fen in [
+            "r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1",
+            "r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R b KQkq - 0 1",
+            "n1n5/PPPk4/8/8/8/8/4Kppp/5N1N b - - 0 1",
+            "8/2p5/3p4/KP5r/1R3p1k/8/4P1P1/8 w - - 0 1",
+            "rnbqkbnr/ppp1p1pp/8/3pPp2/8/8/PPPP1PPP/RNBQKBNR w KQkq f6 0 3",
+        ] {
+            let mut pos: Position = fen.parse().unwrap();
+            let mut evaluator = Evaluator::new(&pos, 8);
+            walk(&mut pos, &mut evaluator, 3);
+        }
+    }
+
+    fn walk(pos: &mut Position, evaluator: &mut Evaluator, depth: u32) {
+        // Skipping some levels exercises several updates at once.
+        if depth != 1 {
+            assert_eq!(evaluator.evaluate(pos.side_to_move()), evaluate(pos));
+            assert_eq!(evaluator.steps.last().unwrap().acc, Accumulator::new(pos));
+        }
+        if depth == 0 {
+            return;
+        }
+        for &m in pos.legal_moves().iter() {
+            evaluator.make(pos, m);
+            let undo = pos.make(m);
+            walk(pos, evaluator, depth - 1);
+            pos.unmake(m, undo);
+            evaluator.unmake();
+        }
+    }
+
+    #[test]
+    fn output_weights_fit_the_fast_sum() {
+        let weights = NETWORK.output_weights.as_flattened();
+        assert!(weights.iter().all(|w| w.abs() <= 127));
+    }
+
+    #[test]
+    fn fast_and_plain_sums_agree() {
+        for offset in 0..50 {
+            let values = std::array::from_fn(|i| (i as i16 * 37 + offset * 11) % 700 - 200);
+            let weights = std::array::from_fn(|i| (i as i16 * 53 + offset * 7) % 255 - 127);
+            assert_eq!(
+                output_sum(&values, &weights),
+                output_sum_plain(&values, &weights)
+            );
+        }
+    }
+}

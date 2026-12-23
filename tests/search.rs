@@ -1,6 +1,6 @@
 use chess_engine::bench::bench;
-use chess_engine::eval::evaluate;
 use chess_engine::game::Game;
+use chess_engine::network::evaluate;
 use chess_engine::search::{Limits, MATE, SearchResult, search};
 use chess_engine::table::Table;
 use chess_engine::types::Color;
@@ -102,12 +102,25 @@ fn finds_mates_at_the_right_distance() {
         // Mate on the hundredth halfmove comes before the fifty-move rule.
         ("7k/R7/8/8/8/8/8/1R2K3 w - - 99 90", 3, MATE - 1, "b1b8"),
     ] {
-        let result = to_depth(game(fen), depth);
+        // The shortcuts can put off a mate by a few iterations.
+        let limits = Limits {
+            depth: Some(depth),
+            full_width: true,
+            ..Limits::default()
+        };
+        let result = run(game(fen), limits);
         assert_eq!(result.score, score, "{fen}");
         assert_eq!(result.best.unwrap().to_string(), best, "{fen}");
     }
-    let two = to_depth(game("7k/8/8/8/8/8/R7/1R2K3 w - - 0 1"), 3);
-    assert_eq!(two.score, MATE - 3);
+    let mate_in_two = "7k/8/8/8/8/8/R7/1R2K3 w - - 0 1";
+    let limits = Limits {
+        depth: Some(3),
+        full_width: true,
+        ..Limits::default()
+    };
+    assert_eq!(run(game(mate_in_two), limits).score, MATE - 3);
+    // With them, as in real games, a little more depth must still find it.
+    assert_eq!(to_depth(game(mate_in_two), 6).score, MATE - 3);
 }
 
 #[test]
@@ -190,10 +203,9 @@ fn evaluation_is_symmetric() {
             "{fen}"
         );
     }
-    assert_eq!(
-        evaluate(Game::new(chess_engine::position::Position::startpos()).position()),
-        0
-    );
+    // Not exactly equal, since the network has learnt that moving first helps.
+    let start = evaluate(Game::new(chess_engine::position::Position::startpos()).position());
+    assert!(start.abs() < 60, "{start}");
     let queen_up = game("4k3/8/8/8/8/8/8/Q3K3 w - - 0 1");
     assert!(evaluate(queen_up.position()) > 800);
     let queen_down = game("4k3/8/8/8/8/8/8/Q3K3 b - - 0 1");

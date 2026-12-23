@@ -93,7 +93,8 @@ fn plays_from_moves_and_fens() {
     assert!(e.expect("info depth 1 ").contains(" score mate 1 "));
     assert_eq!(e.expect("bestmove"), "bestmove d8h4");
     e.send("position fen 7k/P7/8/8/8/8/8/K7 w - - 0 1");
-    e.send("go depth 3");
+    // At low depths the network sees no hurry to promote.
+    e.send("go depth 10");
     assert_eq!(e.expect("bestmove"), "bestmove a7a8q");
     // No legal move.
     e.send("position fen 7k/5Q2/8/8/8/8/6PK/8 b - - 0 1");

@@ -4,9 +4,10 @@
 //! table's move first, then captures by victim and attacker. Each further
 //! addition is tested on its own.
 
-use crate::eval::evaluate;
 use crate::exchange::exchange;
 use crate::game::Game;
+use crate::network::Evaluator;
+use crate::position::Undo;
 use crate::table::{Bound, Entry, Table};
 use crate::time::Budget;
 use crate::types::{Move, PieceType};
@@ -138,6 +139,7 @@ pub fn search(
         return result;
     }
     let mut s = Searcher {
+        evaluator: Evaluator::new(game.position(), MAX_PLY + 2),
         game,
         limits,
         table,
@@ -195,6 +197,8 @@ pub fn search(
 
 struct Searcher<'a> {
     game: Game,
+    /// Follows every move made in `game` during the search.
+    evaluator: Evaluator,
     limits: Limits,
     table: &'a Table,
     start: Instant,
@@ -239,6 +243,24 @@ fn is_forcing(m: Move) -> bool {
 }
 
 impl Searcher<'_> {
+    #[inline(always)]
+    fn make(&mut self, m: Move) -> Undo {
+        self.evaluator.make(self.game.position(), m);
+        self.game.make(m)
+    }
+
+    #[inline(always)]
+    fn unmake(&mut self, m: Move, undo: Undo) {
+        self.game.unmake(m, undo);
+        self.evaluator.unmake();
+    }
+
+    /// Centipawns for the side to move.
+    #[inline]
+    fn evaluate(&mut self) -> i32 {
+        self.evaluator.evaluate(self.game.position().side_to_move())
+    }
+
     /// Counts a node and decides whether to give up. The clock is read only
     /// every 1024 nodes, which is well under a millisecond.
     #[inline(always)]
@@ -370,7 +392,7 @@ impl Searcher<'_> {
         // So far ahead that the opponent is unlikely to catch up in the few
         // plies left.
         if selective && depth <= 6 {
-            let eval = evaluate(pos);
+            let eval = self.evaluate();
             if eval - 80 * depth as i32 >= beta {
                 return eval;
             }
@@ -381,8 +403,8 @@ impl Searcher<'_> {
         if selective
             && depth >= 3
             && self.passed_at != Some(ply)
-            && pos.has_pieces(side)
-            && evaluate(pos) >= beta
+            && self.game.position().has_pieces(side)
+            && self.evaluate() >= beta
         {
             let reduced = depth.saturating_sub(4 + depth / 4);
             let undo = self.game.make_null();
@@ -419,7 +441,7 @@ impl Searcher<'_> {
         let original_alpha = alpha;
         // So far behind that a quiet move is unlikely to catch up.
         let hope = if selective && depth <= 4 {
-            evaluate(self.game.position()) + 100 + 100 * depth as i32
+            self.evaluate() + 100 + 100 * depth as i32
         } else {
             INFINITY
         };
@@ -428,7 +450,7 @@ impl Searcher<'_> {
         let mut best = -INFINITY;
         let mut best_move = None;
         for (i, &m) in moves.iter().enumerate() {
-            let undo = self.game.make(m);
+            let undo = self.make(m);
             // At least one move is always searched, so the score means something.
             if hopeless
                 && i > 0
@@ -436,7 +458,7 @@ impl Searcher<'_> {
                 && !is_forcing(m)
                 && self.game.position().checkers().is_empty()
             {
-                self.game.unmake(m, undo);
+                self.unmake(m, undo);
                 // The skipped move might be worth this much.
                 best = best.max(hope);
                 continue;
@@ -464,7 +486,7 @@ impl Searcher<'_> {
             if i == 0 || (score > alpha && score < beta && !self.aborted) {
                 score = -self.negamax(-beta, -alpha, depth - 1, ply + 1);
             }
-            self.game.unmake(m, undo);
+            self.unmake(m, undo);
             if self.aborted {
                 return 0;
             }
@@ -522,14 +544,14 @@ impl Searcher<'_> {
             return 0;
         }
         if ply >= MAX_PLY {
-            return evaluate(pos);
+            return self.evaluate();
         }
 
         let in_check = !pos.checkers().is_empty();
         let mut best = -INFINITY;
         if !in_check {
             // The side to move can usually do at least as well by not capturing.
-            best = evaluate(pos);
+            best = self.evaluate();
             if best >= beta {
                 return best;
             }
@@ -550,9 +572,9 @@ impl Searcher<'_> {
             if !in_check && !self.limits.full_width && exchange(self.game.position(), m) < 0 {
                 continue;
             }
-            let undo = self.game.make(m);
+            let undo = self.make(m);
             let score = -self.quiesce(-beta, -alpha, ply + 1);
-            self.game.unmake(m, undo);
+            self.unmake(m, undo);
             if self.aborted {
                 return 0;
             }
