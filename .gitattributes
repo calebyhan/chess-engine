@@ -1,0 +1,2 @@
+# Read by bash on Linux, which rejects Windows line endings.
+/scripts/longleaf/* text eol=lf
