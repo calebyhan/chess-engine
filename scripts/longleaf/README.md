@@ -9,6 +9,10 @@ On the PC, build and upload (about 2 MB):
     scripts\build-longleaf.ps1
     scp -r builds\longleaf ONYEN@rc-dm.its.unc.edu:chess-data
 
+This puts only the programs and small logs in the home folder. `submit.sh` sends
+the data to `/work/users/<o>/<n>/<onyen>` if you have it, otherwise to
+`/hickory/users` or `/users`, as the storage rules ask, and links it as `results`.
+
 On the cluster (`ssh ONYEN@longleaf.unc.edu`), try one short task first:
 
     cd ~/chess-data
