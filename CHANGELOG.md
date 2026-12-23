@@ -2,6 +2,40 @@
 
 Newest first. Each entry gives the change, its test result and the commit.
 
+## Phase 6: grow the network (in progress)
+
+Matches: 2 s plus 20 ms per move, SPRT bounds [0, 10].
+
+### Kept
+
+| Change | Test result | Commit |
+|---|---|---|
+| Keep hidden layers between moves instead of clearing them, reuse scores, load table entries early; build with a profile of the bench run | Same bench, 1187998. Best speed 2.26 to 2.40 million nodes per second. Not matched, because play is identical | `a2ee6eb` |
+| Generate only captures and promotions in quiescence, which no longer notices stalemate | 620 games, 174 / 103 / 343, **+40 ± 17**, accepted. Speed 2.40 to 2.97 million. Bench **1189841** | `f1dc208` |
+| Tool to measure a network on unseen positions (`netloss`) | See below | `d8df191` |
+
+Three tests now depend less on the network, because larger ones saw a mate or a
+promotion a few plies later. The UCI promotion test uses a promotion that mates.
+A mate in two must be found by depth 10, was 6.
+
+### Not kept
+
+| Change | Games | Wins / losses / draws | Elo | Outcome | Branch |
+|---|---|---|---|---|---|
+| 256 hidden values, on the engine before the speedups | 1,796 | 505 / 470 / 821 | +7 ± 12 | Stopped undecided, to be rerun on the faster engine | `stopped/hidden-256-old-engine` |
+| 512 hidden values, trained on `run-1` | 366 | 70 / 142 / 154 | -69 ± 25 | Rejected (H0 accepted) | `not-kept/hidden-512-run-1` |
+
+The 512 network learnt its 100 million positions by heart. Its error is the
+lowest on positions it was trained on and the highest on new ones:
+
+| Hidden values | Error on 1,000,000 training positions | Error on 643,287 new positions |
+|---|---|---|
+| 128 | 0.009001 | 0.009052 |
+| 256 | 0.008782 | 0.008979 |
+| 512 | 0.008497 | 0.009095 |
+
+Larger networks therefore wait for more data.
+
 ## Phase 5: first neural network (2026-12-23)
 
 The network replaces the hand-written evaluation. The search is unchanged.
