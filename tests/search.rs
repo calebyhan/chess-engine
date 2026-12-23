@@ -39,7 +39,8 @@ fn minimax(game: &mut Game, depth: u32, ply: usize) -> i32 {
     }
     let moves = game.position().legal_moves();
     let in_check = !game.position().checkers().is_empty();
-    if moves.is_empty() {
+    // Quiescence does not notice stalemate.
+    if moves.is_empty() && (in_check || !quiescence) {
         return if in_check { ply as i32 - MATE } else { 0 };
     }
     if ply > 0 && game.position().halfmove_clock() >= 100 {

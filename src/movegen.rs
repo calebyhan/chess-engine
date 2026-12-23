@@ -56,12 +56,20 @@ impl Position {
     /// Every legal move for the side to move.
     pub fn legal_moves(&self) -> MoveList {
         let mut list = MoveList::new();
-        Generator::new(self).run(&mut list);
+        Generator::<false>::new(self).run(&mut list);
+        list
+    }
+
+    /// The legal moves that change material: captures and promotions.
+    pub fn forcing_moves(&self) -> MoveList {
+        let mut list = MoveList::new();
+        Generator::<true>::new(self).run(&mut list);
         list
     }
 }
 
-struct Generator<'a> {
+/// With `FORCING`, only captures and promotions are generated.
+struct Generator<'a, const FORCING: bool> {
     pos: &'a Position,
     us: Color,
     them: Color,
@@ -76,7 +84,7 @@ struct Generator<'a> {
     allowed: Bitboard,
 }
 
-impl<'a> Generator<'a> {
+impl<'a, const FORCING: bool> Generator<'a, FORCING> {
     #[inline(always)]
     fn new(pos: &'a Position) -> Self {
         let us = pos.side_to_move();
@@ -122,7 +130,7 @@ impl<'a> Generator<'a> {
         }
         self.pawn_moves(list);
         self.piece_moves(list);
-        if self.checkers.is_empty() {
+        if self.checkers.is_empty() && !FORCING {
             self.castling_moves(list);
         }
     }
@@ -137,6 +145,9 @@ impl<'a> Generator<'a> {
         for to in targets & self.enemies {
             list.push(Move::new(from, to, Move::CAPTURE));
         }
+        if FORCING {
+            return;
+        }
         for to in targets & !self.occupied {
             list.push(Move::new(from, to, Move::QUIET));
         }
@@ -147,7 +158,12 @@ impl<'a> Generator<'a> {
         // Lift the king off the board, or it would shield the squares behind it.
         let occupied = self.occupied ^ Bitboard::from_square(self.king);
         let mut safe = Bitboard::EMPTY;
-        for to in attacks::king(self.king) & !self.pos.color(self.us) {
+        let wanted = if FORCING {
+            self.enemies
+        } else {
+            !self.pos.color(self.us)
+        };
+        for to in attacks::king(self.king) & wanted {
             if self.pos.attackers(to, self.them, occupied).is_empty() {
                 safe |= Bitboard::from_square(to);
             }
@@ -207,6 +223,9 @@ impl<'a> Generator<'a> {
                     }
                 }
             }
+            if FORCING && kind == Move::QUIET {
+                continue;
+            }
             for to in squares & !last_rank {
                 let from = to.offset(-delta);
                 if !self.breaks_pin(from, to) {
@@ -214,10 +233,12 @@ impl<'a> Generator<'a> {
                 }
             }
         }
-        for to in double {
-            let from = to.offset(-2 * up);
-            if !self.breaks_pin(from, to) {
-                list.push(Move::new(from, to, Move::DOUBLE_PUSH));
+        if !FORCING {
+            for to in double {
+                let from = to.offset(-2 * up);
+                if !self.breaks_pin(from, to) {
+                    list.push(Move::new(from, to, Move::DOUBLE_PUSH));
+                }
             }
         }
         if let Some(target) = self.pos.en_passant() {

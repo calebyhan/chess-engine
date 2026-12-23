@@ -6,6 +6,7 @@
 
 use crate::exchange::exchange;
 use crate::game::Game;
+use crate::movegen::MoveList;
 use crate::network::Evaluator;
 use crate::position::Undo;
 use crate::table::{Bound, Entry, Table};
@@ -530,6 +531,9 @@ impl Searcher<'_> {
 
     /// Plays out captures and promotions, and every reply to a check, so that
     /// only quiet positions are evaluated.
+    ///
+    /// Stalemate goes unnoticed here. Finding it would take every quiet move at
+    /// every node, and most nodes are done after one look at the score.
     fn quiesce(&mut self, mut alpha: i32, beta: i32, ply: usize) -> i32 {
         self.lines[ply].clear();
         if self.enter(ply) {
@@ -539,8 +543,13 @@ impl Searcher<'_> {
         if pos.has_insufficient_material() {
             return 0;
         }
-        let mut moves = pos.legal_moves();
-        if moves.is_empty() {
+        let in_check = !pos.checkers().is_empty();
+        let mut moves = if in_check {
+            pos.legal_moves()
+        } else {
+            MoveList::new()
+        };
+        if in_check && moves.is_empty() {
             return self.no_moves_score(ply);
         }
         if pos.halfmove_clock() >= 100 {
@@ -550,7 +559,6 @@ impl Searcher<'_> {
             return self.evaluate();
         }
 
-        let in_check = !pos.checkers().is_empty();
         let mut best = -INFINITY;
         if !in_check {
             // The side to move can usually do at least as well by not capturing.
@@ -559,8 +567,9 @@ impl Searcher<'_> {
                 return best;
             }
             alpha = alpha.max(best);
+            moves = self.game.position().forcing_moves();
         }
-        // Forcing moves go to the front. The rest are needed only in check.
+        // Forcing moves go to the front. Only in check are there others.
         let mut forcing = 0;
         for i in 0..moves.len() {
             if is_forcing(moves[i]) {
@@ -569,8 +578,7 @@ impl Searcher<'_> {
             }
         }
         moves[..forcing].sort_unstable_by_key(|&m| Reverse(self.capture_rank(m)));
-        let count = if in_check { moves.len() } else { forcing };
-        for &m in &moves[..count] {
+        for &m in moves.iter() {
             // A capture that loses material rarely beats standing still.
             if !in_check && !self.limits.full_width && exchange(self.game.position(), m) < 0 {
                 continue;

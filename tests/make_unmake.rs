@@ -47,12 +47,26 @@ fn assert_consistent(p: &Position) {
     }
 }
 
+/// The captures and promotions alone must match those among all legal moves.
+fn assert_forcing_moves(p: &Position) {
+    let is_forcing = |m: &Move| m.is_capture() || m.promotion().is_some();
+    let sorted = |moves: Vec<Move>| {
+        let mut names: Vec<_> = moves.iter().map(|m| m.to_string()).collect();
+        names.sort();
+        names
+    };
+    let expected = p.legal_moves().iter().copied().filter(is_forcing).collect();
+    let found = p.forcing_moves().to_vec();
+    assert_eq!(sorted(found), sorted(expected), "forcing moves in {p}");
+}
+
 /// Which kinds of move the walk has played, indexed by `Move::kind`.
 type Seen = [u64; 16];
 
 fn walk(p: &mut Position, depth: u32, seen: &mut Seen) {
     assert_eq!(p.hash(), p.compute_hash(), "incremental hash in {p}");
     assert_consistent(p);
+    assert_forcing_moves(p);
     if depth == 0 {
         return;
     }
