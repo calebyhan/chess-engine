@@ -8,7 +8,7 @@ use crate::table::{DEFAULT_MEGABYTES, Table};
 use std::sync::atomic::AtomicBool;
 use std::time::{Duration, Instant};
 
-pub const DEFAULT_DEPTH: u32 = 4;
+pub const DEFAULT_DEPTH: u32 = 11;
 
 /// Openings, middlegames and endgames, including checks, promotions, a
 /// stalemate trick and a position close to the fifty-move limit.
