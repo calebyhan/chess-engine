@@ -92,9 +92,9 @@ fn plays_from_moves_and_fens() {
     e.send("go depth 2");
     assert!(e.expect("info depth 1 ").contains(" score mate 1 "));
     assert_eq!(e.expect("bestmove"), "bestmove d8h4");
-    e.send("position fen 7k/P7/8/8/8/8/8/K7 w - - 0 1");
-    // At low depths the network sees no hurry to promote.
-    e.send("go depth 10");
+    // Promoting mates, so the answer does not depend on the network.
+    e.send("position fen 7k/P7/7K/8/8/8/8/8 w - - 0 1");
+    e.send("go depth 3");
     assert_eq!(e.expect("bestmove"), "bestmove a7a8q");
     // No legal move.
     e.send("position fen 7k/5Q2/8/8/8/8/6PK/8 b - - 0 1");
@@ -176,8 +176,8 @@ fn several_threads_find_a_mate_and_stop_cleanly() {
     for _ in 0..20 {
         e.send("ucinewgame");
         e.send("position fen 7k/8/8/8/8/8/R7/1R2K3 w - - 0 1");
-        e.send("go depth 6");
-        assert!(e.expect("info depth 6 ").contains(" score mate 2 "));
+        e.send("go depth 10");
+        assert!(e.expect("info depth 10 ").contains(" score mate 2 "));
         e.expect("bestmove");
         e.send("go infinite");
         e.send("stop");

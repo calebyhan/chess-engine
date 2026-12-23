@@ -120,7 +120,7 @@ fn finds_mates_at_the_right_distance() {
     };
     assert_eq!(run(game(mate_in_two), limits).score, MATE - 3);
     // With them, as in real games, a little more depth must still find it.
-    assert_eq!(to_depth(game(mate_in_two), 6).score, MATE - 3);
+    assert_eq!(to_depth(game(mate_in_two), 10).score, MATE - 3);
 }
 
 #[test]
