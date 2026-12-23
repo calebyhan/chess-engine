@@ -47,8 +47,22 @@ update. It does not count, and the match was rerun from the start.
 
 `fb64f43` against Phase 3 (`5899f3f`), one thread each, a fixed 300 games:
 278 wins, 1 loss, 21 draws, **+560 ± 79 Elo**. The single steps add up to more, about
-730, and gains against other engines are usually smaller again. The strength
-against other engines has not been measured.
+730, and gains against other engines are usually smaller again.
+
+### Rating against other engines (2026-12-23)
+
+`fb64f43` with one thread, 10 s plus 0.1 s per move, 64 MB hash, 6 games at once:
+
+| Opponent | CCRL Blitz rating | Games | Wins / losses / draws | Elo difference | Rating implied |
+|---|---|---|---|---|---|
+| Loki 3.0.0 | 2426 | 400 | 165 / 128 / 107 | +32 ± 29 | 2458 |
+| Zahak 6.2 | 2825 | 400 | 27 / 330 / 43 | -344 ± 45 | 2481 |
+
+Estimate: **about 2465 on the CCRL Blitz scale**. The clock and hardware differ from
+CCRL and there are only two opponents, so the true list rating could be 100 away.
+No game was lost on time. Opponents are the official GitHub releases, SHA-256
+`438111dec2f5...` (Loki3.0.0-x64.exe) and `889017a451ed...`
+(zahak-windows-amd64-6.2.exe), with ratings read from the list on 2026-12-23.
 
 ### Losses on time
 
