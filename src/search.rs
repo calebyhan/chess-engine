@@ -451,6 +451,9 @@ impl Searcher<'_> {
         let mut best_move = None;
         for (i, &m) in moves.iter().enumerate() {
             let undo = self.make(m);
+            if depth > 1 {
+                self.table.prefetch(self.game.position().hash());
+            }
             // At least one move is always searched, so the score means something.
             if hopeless
                 && i > 0

@@ -207,48 +207,62 @@ pub fn evaluate(pos: &Position) -> i32 {
     Accumulator::new(pos).score(pos.side_to_move())
 }
 
+#[derive(Clone)]
 struct Step {
     acc: Accumulator,
     changes: Changes,
     /// Whether `acc` has been worked out yet.
     ready: bool,
+    /// The scores already worked out from `acc`, by side to move. Passing the
+    /// turn keeps the step but changes the side.
+    scores: [Option<i32>; 2],
 }
 
 /// Evaluates positions along a line of moves. Moves are only noted when made,
 /// and the hidden layers follow when a score is asked for.
 pub struct Evaluator {
+    /// Used up to `last`. The rest is kept as it is, because clearing a hidden
+    /// layer for every move takes time.
     steps: Vec<Step>,
+    last: usize,
 }
 
 impl Evaluator {
+    /// Has room for `capacity` moves in a row.
     pub fn new(pos: &Position, capacity: usize) -> Evaluator {
-        let mut steps = Vec::with_capacity(capacity);
-        steps.push(Step {
-            acc: Accumulator::new(pos),
+        let empty = Step {
+            acc: Accumulator::ZERO,
             changes: Changes::default(),
-            ready: true,
-        });
-        Evaluator { steps }
+            ready: false,
+            scores: [None; 2],
+        };
+        let mut steps = vec![empty; capacity + 1];
+        steps[0].acc = Accumulator::new(pos);
+        steps[0].ready = true;
+        Evaluator { steps, last: 0 }
     }
 
     /// Call before `m` is played in `pos`.
     #[inline]
     pub fn make(&mut self, pos: &Position, m: Move) {
-        self.steps.push(Step {
-            acc: Accumulator::ZERO,
-            changes: Changes::of(pos, m),
-            ready: false,
-        });
+        self.last += 1;
+        let step = &mut self.steps[self.last];
+        step.changes = Changes::of(pos, m);
+        step.ready = false;
+        step.scores = [None; 2];
     }
 
     #[inline]
     pub fn unmake(&mut self) {
-        self.steps.pop();
+        self.last -= 1;
     }
 
     /// Centipawns for `side`, which is to move after the moves made so far.
     pub fn evaluate(&mut self, side: Color) -> i32 {
-        let last = self.steps.len() - 1;
+        let last = self.last;
+        if let Some(score) = self.steps[last].scores[side.index()] {
+            return score;
+        }
         let mut from = last;
         while !self.steps[from].ready {
             from -= 1;
@@ -259,7 +273,10 @@ impl Evaluator {
             step.acc.update(&before[i - 1].acc, &step.changes);
             step.ready = true;
         }
-        self.steps[last].acc.score(side)
+        let step = &mut self.steps[last];
+        let score = step.acc.score(side);
+        step.scores[side.index()] = Some(score);
+        score
     }
 }
 
@@ -287,7 +304,7 @@ mod tests {
         // Skipping some levels exercises several updates at once.
         if depth != 1 {
             assert_eq!(evaluator.evaluate(pos.side_to_move()), evaluate(pos));
-            assert_eq!(evaluator.steps.last().unwrap().acc, Accumulator::new(pos));
+            assert_eq!(evaluator.steps[evaluator.last].acc, Accumulator::new(pos));
         }
         if depth == 0 {
             return;

@@ -70,6 +70,20 @@ impl Table {
         self.slots.get(index as usize)
     }
 
+    /// Starts loading the slot for `hash`, which will be needed soon. Reading
+    /// it from memory takes longer than the work done in the meantime.
+    #[inline(always)]
+    pub fn prefetch(&self, hash: u64) {
+        #[cfg(target_arch = "x86_64")]
+        if let Some(slot) = self.slot(hash) {
+            use std::arch::x86_64::{_MM_HINT_T0, _mm_prefetch};
+            // SAFETY: a prefetch reads nothing into the program.
+            unsafe { _mm_prefetch::<_MM_HINT_T0>(std::ptr::from_ref(slot).cast()) };
+        }
+        #[cfg(not(target_arch = "x86_64"))]
+        let _ = hash;
+    }
+
     /// Mate scores are stored as distances from the position itself, and
     /// returned as distances from the root, `ply` plies earlier.
     #[inline]

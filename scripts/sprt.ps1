@@ -45,7 +45,8 @@ function Get-Engine([string] $version) {
     $commit = git -C $root rev-parse --short=10 --verify "$version^{commit}"
     if ($LASTEXITCODE) { throw "Unknown revision '$version'." }
     $builds = Join-Path $root 'builds'
-    $program = Join-Path $builds "$commit.exe"
+    # Builds without "-pgo" date from before the profile-guided build, and are slower.
+    $program = Join-Path $builds "$commit-pgo.exe"
     if (-not (Test-Path $program)) {
         # A separate checkout, so uncommitted work can neither leak in nor be lost.
         $source = Join-Path $builds "src-$commit"
@@ -54,13 +55,9 @@ function Get-Engine([string] $version) {
         git -C $root archive --format=zip -o $archive $commit
         if ($LASTEXITCODE) { throw "Could not export $commit." }
         Expand-Archive -Force $archive $source
-        Push-Location $source
-        # Each version needs its own target folder. In a shared one, Cargo can take
-        # the second version for already built and hand back the first.
-        try { cargo build --release --quiet --bin chess-engine --target-dir target }
-        finally { Pop-Location }
-        if ($LASTEXITCODE) { throw "Could not build $commit." }
-        Copy-Item (Join-Path $source 'target\release\chess-engine.exe') $program
+        # In its own target folder. In a shared one, Cargo can take the second
+        # version for already built and hand back the first.
+        & (Join-Path $PSScriptRoot 'build.ps1') -Source $source -Out $program
         Remove-Item $archive
         Remove-Item -Recurse $source
     }
