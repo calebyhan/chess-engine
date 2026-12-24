@@ -33,8 +33,15 @@ sides, the 512 network won the nine that the old one won.
 |---|---|---|---|---|---|
 | 256 hidden values, on the engine before the speedups | 1,796 | 505 / 470 / 821 | +7 ± 12 | Stopped undecided, to be rerun on the faster engine | `stopped/hidden-256-old-engine` |
 | 512 hidden values, trained on `run-1` | 366 | 70 / 142 / 154 | -69 ± 25 | Rejected (H0 accepted) | `not-kept/hidden-512-run-1` |
+| 8 output buckets by piece count, `ll-h512-o8` | 746 | 127 / 186 / 433 | -28 ± 16 | Rejected (H0 accepted) | `not-kept/output-buckets` |
+| 1024 hidden values, `ll-h1024` | 1,180 | 222 / 277 / 681 | -16 ± 12 | Rejected (H0 accepted) | `not-kept/hidden-1024` |
 
-The 512 network learnt its 100 million positions by heart. Its error is the
+The last two played against the 512 network and trained on the same Longleaf
+data. Their errors on `run-2` are lower, 0.008109 and 0.008069 against 0.008171,
+but they search 7% and 25% slower. The bare queen test fails with the 1024 network, by
+8 points on one side. It was left so, as the network was not kept.
+
+The 512 network trained on `run-1` learnt its 100 million positions by heart. Its error is the
 lowest on positions it was trained on and the highest on new ones:
 
 | Hidden values | Error on 1,000,000 training positions | Error on 643,287 new positions |
