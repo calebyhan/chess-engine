@@ -2,7 +2,7 @@
 
 Newest first. Each entry gives the change, its test result and the commit.
 
-## Phase 6: grow the network (in progress)
+## Phase 6: grow the network (2026-12-24)
 
 Matches: 2 s plus 20 ms per move, SPRT bounds [0, 10].
 
@@ -26,6 +26,26 @@ up with pawns on the board higher, about 1900. The test now wants more than 800
 with pawns, and 400, was 800, without. The start position may score up to 100,
 was 60, as the 512 network gives 64. In ten basic endings played out from both
 sides, the 512 network won the nine that the old one won.
+
+### Rating against other engines
+
+The engine with the 512 network (`f92d8c9`), 10 s + 0.1 s, one thread, 64 MB hash,
+400 games each. CCRL Blitz ratings read from the list of 2026-12-22.
+
+| Opponent | CCRL Blitz | Wins / losses / draws | Elo | Implied rating |
+|---|---|---|---|---|
+| Weiss 2.0 | 3319 | 105 / 99 / 196 | +5 ± 25 | 3324 |
+| Carp 2.0.0 | 3153 | 240 / 20 / 140 | +215 ± 30 | 3368 |
+
+Estimate: **about 3345 on the CCRL Blitz scale**, up from about 3015 after Phase 5.
+As before, the clock and computer differ from CCRL and there are only two
+opponents, so the true list rating could be 100 away. No game failed or was lost
+on time. Opponents are the official GitHub releases, SHA-256 `5bc2262139ae...`
+(weiss-pext.exe) and `3eae9b20d6a0...` (carp_v2.0-x86_64-pc-windows-msvc.exe).
+
+### Not done
+
+A second round of data, played by the 512 engine, and training on it.
 
 ### Not kept
 
