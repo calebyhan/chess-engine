@@ -6,8 +6,11 @@
 # networks\net.bin and build the engine.
 param(
     [Parameter(Mandatory)] [string] $Name,
-    # Folders written by datagen.
+    # Folders written by datagen, wildcards allowed. Or one file ending in
+    # .shuffled that an earlier run kept.
     [Parameter(Mandatory)] [string[]] $Data,
+    # Keep the shuffled positions as data\networks\<name>.shuffled.
+    [switch] $KeepShuffled,
     [int] $Superbatches = 40,
     # Hidden values for each side. Must match HIDDEN in src\network.rs.
     [int] $Hidden = 128
@@ -24,26 +27,35 @@ New-Item -ItemType Directory -Force data\networks | Out-Null
 
 # Neighbouring positions come from the same game, so they must be mixed.
 $joined = "$out.joined"; $shuffled = "$out.shuffled"
-$writer = [IO.File]::Create((Join-Path $root $joined))
-try {
-    foreach ($file in $Data | ForEach-Object { Get-ChildItem "$_\part-*.bin" }) {
-        if ($file.Length % 32) { throw "$file is cut off mid-record." }
-        $reader = [IO.File]::OpenRead($file.FullName)
-        try { $reader.CopyTo($writer) } finally { $reader.Close() }
-    }
+if ($Data.Count -eq 1 -and $Data[0] -like '*.shuffled') {
+    $shuffled = $Data[0]; $KeepShuffled = $true
 }
-finally { $writer.Close() }
-$positions = (Get-Item $joined).Length / 32
-"$positions positions"
-& target\bullet-utils\release\bullet-utils.exe shuffle --input $joined --output $shuffled --mem-used-mb 8192
-if ($LASTEXITCODE) { throw 'Shuffling failed.' }
-if ((Get-Item $shuffled).Length -ne (Get-Item $joined).Length) { throw 'Shuffling lost positions.' }
-Remove-Item $joined
+else {
+    $files = @($Data | ForEach-Object {
+        $found = @(Get-ChildItem "$_\part-*.bin")
+        if (-not $found) { throw "No data in $_." }
+        $found
+    })
+    $writer = [IO.File]::Create((Join-Path $root $joined))
+    try {
+        foreach ($file in $files) {
+            if ($file.Length % 32) { throw "$file is cut off mid-record." }
+            $reader = [IO.File]::OpenRead($file.FullName)
+            try { $reader.CopyTo($writer) } finally { $reader.Close() }
+        }
+    }
+    finally { $writer.Close() }
+    & target\bullet-utils\release\bullet-utils.exe shuffle --input $joined --output $shuffled --mem-used-mb 8192
+    if ($LASTEXITCODE) { throw 'Shuffling failed.' }
+    if ((Get-Item $shuffled).Length -ne (Get-Item $joined).Length) { throw 'Shuffling lost positions.' }
+    Remove-Item $joined
+}
+"$((Get-Item $shuffled).Length / 32) positions"
 
 cargo build --release --quiet --manifest-path trainer\Cargo.toml --target-dir target\trainer
 if ($LASTEXITCODE) { throw 'Could not build the trainer.' }
 & target\trainer\release\trainer.exe $Name $Hidden $Superbatches $shuffled
 if ($LASTEXITCODE) { throw 'Training failed.' }
 Copy-Item "data\networks\$Name-$Superbatches\quantised.bin" "$out.bin"
-Remove-Item $shuffled
+if (-not $KeepShuffled) { Remove-Item $shuffled }
 "$out.bin  sha256 $((Get-FileHash "$out.bin").Hash)"
