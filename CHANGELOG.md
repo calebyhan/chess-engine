@@ -35,11 +35,19 @@ sides, the 512 network won the nine that the old one won.
 | 512 hidden values, trained on `run-1` | 366 | 70 / 142 / 154 | -69 ± 25 | Rejected (H0 accepted) | `not-kept/hidden-512-run-1` |
 | 8 output buckets by piece count, `ll-h512-o8` | 746 | 127 / 186 / 433 | -28 ± 16 | Rejected (H0 accepted) | `not-kept/output-buckets` |
 | 1024 hidden values, `ll-h1024` | 1,180 | 222 / 277 / 681 | -16 ± 12 | Rejected (H0 accepted) | `not-kept/hidden-1024` |
+| 4 king buckets with mirrored files, `ll-h512-k4` | 356 | 53 / 120 / 183 | -66 ± 24 | Rejected (H0 accepted) | `not-kept/king-buckets` |
 
-The last two played against the 512 network and trained on the same Longleaf
-data. Their errors on `run-2` are lower, 0.008109 and 0.008069 against 0.008171,
-but they search 7% and 25% slower. The bare queen test fails with the 1024 network, by
-8 points on one side. It was left so, as the network was not kept.
+The last three played against the 512 network and trained on the same Longleaf
+data. Their errors on `run-2` are lower, 0.008109, 0.008069 and 0.008141 against
+0.008171, but they search 7%, 25% and 19% slower. The bare queen test fails with
+the 1024 network, by 8 points on one side. It was left so, as the network was not
+kept.
+
+As a check, about 20,000 `run-2` positions were changed by random moves and scored
+again with 30,000 nodes each. After two or four random moves, king buckets did
+worse than the 512 network, 0.010895 against 0.010767 and 0.012003 against
+0.011936. So they learn less about the odd positions that a search meets.
+Buckets may be worth another try with more, and more varied, data.
 
 The 512 network trained on `run-1` learnt its 100 million positions by heart. Its error is the
 lowest on positions it was trained on and the highest on new ones:
