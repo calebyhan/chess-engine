@@ -48,3 +48,19 @@
 - Data and training: as `ll-h512`. The bucket networks need the trainer on the
   branches `not-kept/output-buckets` and `not-kept/king-buckets`
 - Error on `run-2`: 0.008069, 0.008109 and 0.008141. All three lost their matches.
+
+## r2-h512, in the engine, and r12-h512 (2026-12-24)
+
+- SHA-256:
+  - `r2-h512`: `0FDAF28EA22DEF640C882C0CE26F40A63639397244AFA630FBF788BAAB900AD9`
+  - `r12-h512`: `D4ED6ABB94141F16E63F7056F558B90167402AFAC56CAC4B86667C9DCF7AF264`
+- Shape: 512 hidden values
+- Data: Longleaf run `14311991`, 254,123,980 positions from 2,999,863 self-play games
+  - Played by the engine at `ebcfb75` with the network `ll-h512`, bench 1401542
+  - Same settings as `run-1`, but 50 tasks of 8 threads for 1 hour, each task
+    with seed job number times 1000 plus task number
+  - White won 928,315, Black won 941,175, drawn 1,130,373
+  - Task 50, 5,289,481 positions, was held out for measuring error
+- Training: as `ll-h512`. `r2-h512` used tasks 1 to 49, 248,834,499 positions.
+  `r12-h512` used those and all the data of `ll-h512`, 690,243,077 positions
+- Error on task 50: 0.009278 and 0.009625. For `ll-h512` it is 0.010345.

@@ -16,6 +16,7 @@ Matches: 2 s plus 20 ms per move, SPRT bounds [0, 10].
 | Same network size, 128, trained on 441 million Longleaf positions | 194 games, 125 / 11 / 58, **+234 ± 45**, accepted | `tested/ll-128` |
 | 256 hidden values instead of 128, same data | 690 games, 206 / 125 / 359, **+41 ± 18**, accepted | `tested/ll-256` |
 | 512 hidden values instead of 256, same data | 556 games, 156 / 83 / 317, **+46 ± 19**, accepted. Bench **1401542** | `7876351` |
+| Same network size, 512, trained on 249 million new positions played by the 512 engine | 344 games, 119 / 42 / 183, **+79 ± 24**, accepted. Bench **1044447** | `76af63a` |
 
 Three tests now depend less on the network, because larger ones saw a mate or a
 promotion a few plies later. The UCI promotion test uses a promotion that mates.
@@ -29,8 +30,13 @@ sides, the 512 network won the nine that the old one won.
 
 ### Rating against other engines
 
-The engine with the 512 network (`f92d8c9`), 10 s + 0.1 s, one thread, 64 MB hash,
-400 games each. CCRL Blitz ratings read from the list of 2026-12-22.
+After the second data round (`76af63a`), same settings as below: Weiss 2.0, 400 games,
+144 / 78 / 178, +58 ± 26, which implies **about 3375**. That is one opponent only.
+The gain over the 512 engine before it is about 53 here, less than the +79 measured
+between the two versions.
+
+Before that round, the engine with the 512 network (`f92d8c9`), 10 s + 0.1 s, one
+thread, 64 MB hash, 400 games each. CCRL Blitz ratings read from the list of 2026-12-22.
 
 | Opponent | CCRL Blitz | Wins / losses / draws | Elo | Implied rating |
 |---|---|---|---|---|
@@ -43,9 +49,21 @@ opponents, so the true list rating could be 100 away. No game failed or was lost
 on time. Opponents are the official GitHub releases, SHA-256 `5bc2262139ae...`
 (weiss-pext.exe) and `3eae9b20d6a0...` (carp_v2.0-x86_64-pc-windows-msvc.exe).
 
-### Not done
+### Second data round
 
-A second round of data, played by the 512 engine, and training on it.
+Longleaf run `14311991`: 50 tasks for one hour, 2,999,863 games and 254,123,980
+positions, played by the 512 engine (`ebcfb75`). The first round gave 441 million, as
+its smaller network played faster. Task 50 was held out of training.
+
+| Network, all 512 | Error on task 50 | Error on `run-2` | Against the old network |
+|---|---|---|---|
+| `ll-h512`, first round only | 0.010345 | 0.008171 | |
+| `r2-h512`, second round only | 0.009278 | 0.009747 | +79 ± 24 |
+| `r12-h512`, both rounds | 0.009625 | 0.008265 | +52 ± 21 (494 games, 144 / 70 / 280, accepted) |
+
+`r2-h512` was kept. Against it, `r12-h512` scored -15 ± 12 (1,214 games, 222 / 275 /
+717, rejected). So older data from a weaker engine did not help, even though it nearly
+tripled the number of positions.
 
 ### Not kept
 
@@ -56,15 +74,16 @@ A second round of data, played by the 512 engine, and training on it.
 | 8 output buckets by piece count, `ll-h512-o8` | 746 | 127 / 186 / 433 | -28 ± 16 | Rejected (H0 accepted) | `not-kept/output-buckets` |
 | 1024 hidden values, `ll-h1024` | 1,180 | 222 / 277 / 681 | -16 ± 12 | Rejected (H0 accepted) | `not-kept/hidden-1024` |
 | 4 king buckets with mirrored files, `ll-h512-k4` | 356 | 53 / 120 / 183 | -66 ± 24 | Rejected (H0 accepted) | `not-kept/king-buckets` |
+| Training on both data rounds, `r12-h512`, against `r2-h512` | 1,214 | 222 / 275 / 717 | -15 ± 12 | Rejected (H0 accepted) | `not-kept/both-rounds` |
 | Reverse futility margin 60 per ply, was 80 | 4,000 | 689 / 675 / 2,636 | +1 ± 6 | Undecided at the 4,000 game limit | `not-kept/reverse-futility-60` |
 | Reverse futility margin 110 per ply, was 80 | 734 | 105 / 159 / 470 | -26 ± 15 | Rejected (H0 accepted) | `not-kept/reverse-futility-110` |
 | Futility margin 150 plus 150 per ply, was 100 | 2,120 | 355 / 398 / 1,367 | -7 ± 9 | Rejected (H0 accepted) | `not-kept/futility-150` |
 | Reduce late moves more, divisor 1.9, was 2.25 | 4,000 | 729 / 674 / 2,597 | +5 ± 6 | Undecided at the 4,000 game limit | `not-kept/reduce-more` |
 
-The four search settings are the retuning for the 512 network. None passed, so the
+The four search settings above are the retuning for the 512 network. None passed, so the
 search is as it was.
 
-The three networks before them played against the 512 network and trained on the
+The three bucket and 1024 networks played against the 512 network and trained on the
 same Longleaf data. Their errors on `run-2` are lower, 0.008109, 0.008069 and 0.008141 against
 0.008171, but they search 7%, 25% and 19% slower. The bare queen test fails with
 the 1024 network, by 8 points on one side. It was left so, as the network was not
