@@ -13,10 +13,19 @@ Matches: 2 s plus 20 ms per move, SPRT bounds [0, 10].
 | Keep hidden layers between moves instead of clearing them, reuse scores, load table entries early; build with a profile of the bench run | Same bench, 1187998. Best speed 2.26 to 2.40 million nodes per second. Not matched, because play is identical | `a2ee6eb` |
 | Generate only captures and promotions in quiescence, which no longer notices stalemate | 620 games, 174 / 103 / 343, **+40 ± 17**, accepted. Speed 2.40 to 2.97 million. Bench **1189841** | `f1dc208` |
 | Tool to measure a network on unseen positions (`netloss`) | See below | `d8df191` |
+| Same network size, 128, trained on 441 million Longleaf positions | 194 games, 125 / 11 / 58, **+234 ± 45**, accepted | `tested/ll-128` |
+| 256 hidden values instead of 128, same data | 690 games, 206 / 125 / 359, **+41 ± 18**, accepted | `tested/ll-256` |
+| 512 hidden values instead of 256, same data | 556 games, 156 / 83 / 317, **+46 ± 19**, accepted. Bench **1401542** | `7876351` |
 
 Three tests now depend less on the network, because larger ones saw a mate or a
 promotion a few plies later. The UCI promotion test uses a promotion that mates.
 A mate in two must be found by depth 10, was 6.
+
+The networks from Longleaf data score a bare queen lower, about 680, and a queen
+up with pawns on the board higher, about 1900. The test now wants more than 800
+with pawns, and 400, was 800, without. The start position may score up to 100,
+was 60, as the 512 network gives 64. In ten basic endings played out from both
+sides, the 512 network won the nine that the old one won.
 
 ### Not kept
 
@@ -34,7 +43,18 @@ lowest on positions it was trained on and the highest on new ones:
 | 256 | 0.008782 | 0.008979 |
 | 512 | 0.008497 | 0.009095 |
 
-Larger networks therefore wait for more data.
+With 441 million positions from the Longleaf cluster the problem went away. Error
+on the 12,030,001 positions of `run-2`, which no network was trained on:
+
+| Network | Error | Best speed, million nodes per second |
+|---|---|---|
+| `first`, 128 | 0.010258 | 2.86 |
+| `ll-h128` | 0.008522 | 2.79 |
+| `ll-h256` | 0.008323 | 2.69 |
+| `ll-h512` | 0.008171 | 2.52 |
+
+`run-2` comes from the same engine as the Longleaf data, so these errors do not
+compare with the table above.
 
 ## Phase 5: first neural network (2026-12-23)
 
