@@ -36,3 +36,15 @@
   otherwise as `first`
 - Error on 12,030,001 unseen positions (`run-2`, 44 minutes on the PC, seed 2001,
   same engine): 0.008522, 0.008323 and 0.008171. For `first` it is 0.010258.
+
+## Not in the engine: ll-h1024, ll-h512-o8, ll-h512-k4 (2026-12-24)
+
+- SHA-256:
+  - `ll-h1024`: `A907FBDA73E87612F861191687ACE5AF4007ABF6CB035C1593E42C8E45B3B3CB`
+  - `ll-h512-o8`: `345E1D1BD3CC56E727C7405B2D88517CEE62E6FC4E33FC3920360CBE1E4C93D0`
+  - `ll-h512-k4`: `E82996D0967366743FB5A575DE960D42FC66F136773FF1649E45F0DF113D9F79`
+- Shape: 1024 hidden values; 512 with 8 output buckets by piece count; 512 with
+  4 king buckets and mirrored files
+- Data and training: as `ll-h512`. The bucket networks need the trainer on the
+  branches `not-kept/output-buckets` and `not-kept/king-buckets`
+- Error on `run-2`: 0.008069, 0.008109 and 0.008141. All three lost their matches.

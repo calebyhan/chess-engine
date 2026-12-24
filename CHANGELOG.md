@@ -36,9 +36,16 @@ sides, the 512 network won the nine that the old one won.
 | 8 output buckets by piece count, `ll-h512-o8` | 746 | 127 / 186 / 433 | -28 ± 16 | Rejected (H0 accepted) | `not-kept/output-buckets` |
 | 1024 hidden values, `ll-h1024` | 1,180 | 222 / 277 / 681 | -16 ± 12 | Rejected (H0 accepted) | `not-kept/hidden-1024` |
 | 4 king buckets with mirrored files, `ll-h512-k4` | 356 | 53 / 120 / 183 | -66 ± 24 | Rejected (H0 accepted) | `not-kept/king-buckets` |
+| Reverse futility margin 60 per ply, was 80 | 4,000 | 689 / 675 / 2,636 | +1 ± 6 | Undecided at the 4,000 game limit | `not-kept/reverse-futility-60` |
+| Reverse futility margin 110 per ply, was 80 | 734 | 105 / 159 / 470 | -26 ± 15 | Rejected (H0 accepted) | `not-kept/reverse-futility-110` |
+| Futility margin 150 plus 150 per ply, was 100 | 2,120 | 355 / 398 / 1,367 | -7 ± 9 | Rejected (H0 accepted) | `not-kept/futility-150` |
+| Reduce late moves more, divisor 1.9, was 2.25 | 4,000 | 729 / 674 / 2,597 | +5 ± 6 | Undecided at the 4,000 game limit | `not-kept/reduce-more` |
 
-The last three played against the 512 network and trained on the same Longleaf
-data. Their errors on `run-2` are lower, 0.008109, 0.008069 and 0.008141 against
+The four search settings are the retuning for the 512 network. None passed, so the
+search is as it was.
+
+The three networks before them played against the 512 network and trained on the
+same Longleaf data. Their errors on `run-2` are lower, 0.008109, 0.008069 and 0.008141 against
 0.008171, but they search 7%, 25% and 19% slower. The bare queen test fails with
 the 1024 network, by 8 points on one side. It was left so, as the network was not
 kept.
