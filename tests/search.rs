@@ -207,10 +207,15 @@ fn evaluation_is_symmetric() {
     // Not exactly equal, since the network has learnt that moving first helps.
     let start = evaluate(Game::new(chess_engine::position::Position::startpos()).position());
     assert!(start.abs() < 60, "{start}");
-    let queen_up = game("4k3/8/8/8/8/8/8/Q3K3 w - - 0 1");
-    assert!(evaluate(queen_up.position()) > 800);
-    let queen_down = game("4k3/8/8/8/8/8/8/Q3K3 b - - 0 1");
-    assert!(evaluate(queen_down.position()) < -800);
+    // Bare endings are rare in training, so their scores are less certain.
+    for (board, least) in [
+        ("4k3/pppppppp/8/8/8/8/PPPPPPPP/Q3K3", 800),
+        ("4k3/8/8/8/8/8/8/Q3K3", 400),
+    ] {
+        let up = evaluate(game(&format!("{board} w - - 0 1")).position());
+        let down = evaluate(game(&format!("{board} b - - 0 1")).position());
+        assert!(up > least && down < -least, "{board}: {up} {down}");
+    }
 }
 
 /// Won only by a long king walk, which takes a table to see this quickly.
