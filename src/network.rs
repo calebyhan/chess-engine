@@ -10,7 +10,7 @@
 use crate::position::{Position, capture_square, castling_rook};
 use crate::types::{Color, Move, PieceType, Square};
 
-const HIDDEN: usize = 128;
+const HIDDEN: usize = 512;
 const INPUTS: usize = 768;
 /// The network's output 1.0 in centipawns.
 const SCALE: i32 = 400;
