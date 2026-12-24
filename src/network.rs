@@ -327,8 +327,9 @@ mod tests {
     #[test]
     fn fast_and_plain_sums_agree() {
         for offset in 0..50 {
-            let values = std::array::from_fn(|i| (i as i16 * 37 + offset * 11) % 700 - 200);
-            let weights = std::array::from_fn(|i| (i as i16 * 53 + offset * 7) % 255 - 127);
+            // Up to 499, and for the weights the greatest allowed, 127.
+            let values = std::array::from_fn(|i| ((i * 37 + offset * 11) % 700) as i16 - 200);
+            let weights = std::array::from_fn(|i| ((i * 53 + offset * 7) % 255) as i16 - 127);
             assert_eq!(
                 output_sum(&values, &weights),
                 output_sum_plain(&values, &weights)
