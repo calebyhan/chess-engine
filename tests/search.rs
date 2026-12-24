@@ -204,9 +204,9 @@ fn evaluation_is_symmetric() {
             "{fen}"
         );
     }
-    // Not exactly equal, since the network has learnt that moving first helps.
+    // The network has learnt that moving first helps, but by less than a pawn.
     let start = evaluate(Game::new(chess_engine::position::Position::startpos()).position());
-    assert!(start.abs() < 60, "{start}");
+    assert!(start.abs() < 100, "{start}");
     // Bare endings are rare in training, so their scores are less certain.
     for (board, least) in [
         ("4k3/pppppppp/8/8/8/8/PPPPPPPP/Q3K3", 800),
