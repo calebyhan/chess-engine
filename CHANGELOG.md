@@ -2,7 +2,7 @@
 
 Newest first. Each entry gives the change, its test result and the commit.
 
-## Phase 7: play on Lichess (in progress)
+## Phase 7: play on Lichess (2026-12-25)
 
 The engine connects through lichess-bot 2026.12.22.1 (`3049dc9`, AGPL 3.0, used
 unchanged), which was last updated two days before. It and Python 3.13.18 are
@@ -13,6 +13,19 @@ installed inside `tools\`, not on the system. See `lichess\README.md`.
 | `lichess\test_game.py`: a whole game through lichess-bot against its stand-in for Lichess, 20 s + 0.5 s, both sides this engine | Won by checkmate in 48 moves, no illegal move, slowest move 2.2 s, 2.5 s left |
 | lichess-bot's own UCI and reconnection tests | 4 passed |
 | `scripts\lichess.ps1` without a token | Refuses to start |
+
+Added in `2aa0565`. The bot account is `calebhan_bot`, upgraded on 2026-12-24. Its first
+rated games, all 3 min + 3 s, played by the engine at `2aa0565` with 4 threads:
+
+| Opponent | Rating | Result | Game |
+|---|---|---|---|
+| NanoZeroOrg | 2428 | Aborted, the opponent never moved | `SBqQFbtJ` |
+| DuckChessEngine | 2877 | Lost by checkmate | `MmUIt2uh` |
+| KebneBot | 2421 | Won | `nbXr5Qen` |
+| ErebusBot | 2650 | Drawn by repetition | `YSCVmzbb` |
+
+No errors, no illegal moves and no losses on time. Never under 5 s on the clock.
+Blitz rating after three games: 2708, provisional.
 
 ## Phase 6: grow the network (2026-12-24)
 
