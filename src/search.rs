@@ -511,7 +511,7 @@ impl Searcher<'_> {
         const CAPTURE: i32 = 1_000_000;
         const KILLER: i32 = 900_000;
         if Some(m) == first {
-            i32::MAX
+            2_000_000
         } else if is_forcing(m) {
             CAPTURE + self.capture_rank(m) as i32
         } else if self.killers[ply][0] == Some(m) {
@@ -714,8 +714,9 @@ impl Searcher<'_> {
             _ => entry.and_then(|e| e.best),
         };
         let mut ranks = [0; MAX_MOVES];
-        for (rank, &m) in ranks.iter_mut().zip(moves.iter()) {
-            *rank = self.move_rank(m, first, ply);
+        for (i, (rank, &m)) in ranks.iter_mut().zip(moves.iter()).enumerate() {
+            // Among equals the first generated goes first.
+            *rank = self.move_rank(m, first, ply) * 256 - i as i32;
         }
 
         let original_alpha = alpha;
@@ -733,8 +734,8 @@ impl Searcher<'_> {
         for i in 0..moves.len() {
             // Most nodes need only the first few moves in order.
             let next = best_index(&ranks[..moves.len()], i);
-            ranks[i..=next].rotate_right(1);
-            moves[i..=next].rotate_right(1);
+            ranks.swap(i, next);
+            moves.swap(i, next);
             let m = moves[i];
             // Quiet moves that have kept failing, and at low depth those that
             // come after many others.
