@@ -130,3 +130,9 @@ nodes per move. Task 32 is held out.
 - Shape: 1,536 hidden values, 8 output buckets, as `r34-h1536-o8-200`
 - Data: that of `r34-h1536-o8-200` and tasks 1 to 31 of run `14385268`, shuffled together
 - Training: on Longleaf, 200 superbatches, otherwise as `r34-h1536-o8-200`
+
+## Data round six (2026-12-25)
+
+Run `14399703` on Longleaf has 329,418,292 positions from 3,320,942 games, 32 tasks of 8
+threads for 3 hours, played by the engine at `1de2c1b` with the network
+`r345-h1536-o8-200`, bench 1029538, 5,000 nodes per move. Task 32 is held out.
