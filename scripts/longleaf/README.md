@@ -55,3 +55,25 @@ It needs two things that are not in this repository:
   unpacked, SHA-256 `7ab4879eda78de88f210d87c04c65f9ea274d20e18d4f1745c6a3ddd8ef35d7e`
 - `tools\longleaf-ssh.config`: an SSH configuration with the hosts `longleaf`
   (longleaf.unc.edu) and `rc-dm` (rc-dm.its.unc.edu), your user name and your key
+
+# Training on Longleaf
+
+A GPU there trains five to seven times as fast as the PC's RTX 3060, and the data
+need not be downloaded. Work in a folder `chess-train` next to the data folder:
+
+- `trainers/main/` holds the `trainer` folder of this repository, and
+  `trainers/output-buckets/` and `trainers/king-buckets/` those of the branches
+  under `not-kept/` with these names.
+- `sbatch train-build.sbatch` downloads Rust and bullet into the folder and builds
+  the trainers in `bin/`. It needs a CPU only.
+- `sbatch --export=ALL,RUN=run-JOB,NAME=r3,TASKS="001 002" shuffle.sbatch` joins and
+  shuffles data. Leave out one task, to measure the networks on.
+- Then train. Variant, name, hidden values, superbatches and data:
+
+      sbatch -p rtx6k_gpu --qos=gpu_rtx6k -t 60 -J r3-h1024 \
+        --export=ALL,VARIANT=main,NAME=r3-h1024,HIDDEN=1024,BATCHES=60,DATA=data/r3.shuffled \
+        train.sbatch
+
+The result is `data/networks/<name>.bin`. Other GPUs are in the partitions
+`l40-gpu` and `a100-gpu`, with `--qos=gpu_access`, and have longer queues. When a
+job could start: `sbatch --test-only` with the same options.
