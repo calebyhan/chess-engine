@@ -51,6 +51,9 @@ pub fn set(values: &[i32]) {
 parameters! {
     /// Give up on the opponent's behalf when this far ahead, for each ply left.
     far_ahead = 88 in 20..180;
+    /// Look at captures only when this far behind: always, and for each squared ply.
+    far_behind_base = 150 in 0..500;
+    far_behind_growth = 200 in 30..400;
     /// Plies to take off after passing, in 1024ths: always, for each ply of depth
     /// and for each centipawn ahead.
     null_move_base = 4714 in 2048..6144;

@@ -685,7 +685,10 @@ impl Searcher<'_> {
         }
 
         // So far behind that only a capture could help, so look at those alone.
-        if selective && depth <= 3 && guess + 150 + 200 * (depth * depth) as i32 <= alpha {
+        if selective
+            && depth <= 5
+            && guess + far_behind_base() + far_behind_growth() * (depth * depth) as i32 <= alpha
+        {
             let score = self.quiesce(alpha, beta, ply);
             if self.aborted || score <= alpha {
                 return score;
