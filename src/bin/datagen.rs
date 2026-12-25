@@ -1,7 +1,10 @@
 //! Plays the engine against itself at a fixed number of nodes per move and
 //! writes the quiet positions, with score and game result, for training.
 //!
-//! Usage: datagen <folder> <hours> <threads> <seed> [nodes]
+//! Usage: datagen <folder> <hours> <threads> <seed> [nodes] [handicap]
+//!
+//! In `handicap` percent of the games, 0 unless given, one side lacks a piece or two
+//! from the start. Otherwise large leads with most pawns left hardly ever occur.
 //!
 //! Each thread appends whole games to its own file, so stopping early loses
 //! nothing but the games in progress. A run is refused if its folder exists.
@@ -52,6 +55,35 @@ struct Totals {
     results: [AtomicU64; 3],
 }
 
+/// Takes one piece, or two a quarter of the time, from a random side. Pawns stay.
+/// Returns nothing if there is no such piece or the position would not be legal.
+fn handicap(pos: &Position, random: &mut Random) -> Option<Position> {
+    let fen = pos.to_string();
+    let (board, rest) = fen.split_once(' ')?;
+    let mut board: Vec<char> = board.chars().collect();
+    let white = random.next() >> 63 == 0;
+    let pieces = 1 + usize::from(random.next().is_multiple_of(4));
+    for _ in 0..pieces {
+        let kind = ['n', 'b', 'r', 'q'][(random.next() % 4) as usize];
+        let letter = if white {
+            kind.to_ascii_uppercase()
+        } else {
+            kind
+        };
+        let places: Vec<usize> = (0..board.len()).filter(|&n| board[n] == letter).collect();
+        if places.is_empty() {
+            return None;
+        }
+        board[places[(random.next() % places.len() as u64) as usize]] = '1';
+    }
+    // Without castling, as its rook may be the piece that is gone.
+    let mut rest: Vec<&str> = rest.split(' ').collect();
+    rest[1] = "-";
+    format!("{} {}", String::from_iter(board), rest.join(" "))
+        .parse()
+        .ok()
+}
+
 fn opening(random: &mut Random) -> Game {
     loop {
         let mut game = Game::new(Position::startpos());
@@ -73,9 +105,15 @@ fn opening(random: &mut Random) -> Game {
 fn play(
     random: &mut Random,
     nodes: u64,
+    handicaps: u64,
     table: &mut Table,
 ) -> Option<(Vec<[u8; RECORD_BYTES]>, GameResult)> {
     let mut game = opening(random);
+    // Drawing no number without handicaps keeps the games of a seed the same.
+    let uneven = handicaps > 0 && random.next() % 100 < handicaps;
+    if uneven {
+        game = Game::new(handicap(game.position(), random)?);
+    }
     table.clear();
     let limits = Limits {
         nodes: Some(nodes),
@@ -119,7 +157,7 @@ fn play(
             &mut |_| {},
         );
         let m = found.best.expect("the game is not over");
-        if ply == 0 && found.score.abs() > MAX_OPENING_SCORE {
+        if ply == 0 && !uneven && found.score.abs() > MAX_OPENING_SCORE {
             return None;
         }
         let ahead = if found.score > 0 { side } else { side.flip() };
@@ -142,11 +180,11 @@ fn play(
     None
 }
 
-fn work(file: &mut File, seed: u64, nodes: u64, end: Instant, totals: &Totals) {
+fn work(file: &mut File, seed: u64, nodes: u64, handicaps: u64, end: Instant, totals: &Totals) {
     let mut table = Table::new(TABLE_MEGABYTES);
     let mut random = Random(seed);
     while Instant::now() < end {
-        let Some((records, white)) = play(&mut random, nodes, &mut table) else {
+        let Some((records, white)) = play(&mut random, nodes, handicaps, &mut table) else {
             continue;
         };
         file.write_all(records.as_flattened())
@@ -160,7 +198,7 @@ fn work(file: &mut File, seed: u64, nodes: u64, end: Instant, totals: &Totals) {
 }
 
 fn run(args: &[String]) -> Result<(), String> {
-    const USAGE: &str = "Usage: datagen <folder> <hours> <threads> <seed> [nodes]";
+    const USAGE: &str = "Usage: datagen <folder> <hours> <threads> <seed> [nodes] [handicap]";
     let [folder, hours, threads, seed, rest @ ..] = args else {
         return Err(USAGE.into());
     };
@@ -168,9 +206,10 @@ fn run(args: &[String]) -> Result<(), String> {
     let hours: f64 = hours.parse().map_err(|_| USAGE)?;
     let threads: u64 = threads.parse().map_err(|_| USAGE)?;
     let seed: u64 = seed.parse().map_err(|_| USAGE)?;
-    let nodes: u64 = match rest {
-        [] => DEFAULT_NODES,
-        [n] => n.parse().map_err(|_| USAGE)?,
+    let (nodes, handicaps) = match rest {
+        [] => (DEFAULT_NODES, 0),
+        [n] => (n.parse().map_err(|_| USAGE)?, 0),
+        [n, h] => (n.parse().map_err(|_| USAGE)?, h.parse().map_err(|_| USAGE)?),
         _ => return Err(USAGE.into()),
     };
     if let Some(parent) = folder.parent() {
@@ -181,6 +220,7 @@ fn run(args: &[String]) -> Result<(), String> {
     let settings = format!(
         "bench {}\nnodes per move {nodes}\nthreads {threads}\nseed {seed}\nhours {hours}\n\
          opening plies {OPENING_PLIES} or one more, dropped above {MAX_OPENING_SCORE}\n\
+         games with a piece or two missing {handicaps}%, never dropped for the score\n\
          won at {WON_SCORE} for {WON_PLIES} plies, dropped after {MAX_PLIES} plies\n\
          kept: not in check, best move no capture or promotion, no mate score\n",
         chess_engine::bench::bench(chess_engine::bench::DEFAULT_DEPTH).0
@@ -218,7 +258,7 @@ fn run(args: &[String]) -> Result<(), String> {
                 .spawn_scoped(scope, move || {
                     // Far apart, so that no two threads share random numbers.
                     let seed = Random(seed << 16 | n).next();
-                    work(&mut file, seed, nodes, end, totals);
+                    work(&mut file, seed, nodes, handicaps, end, totals);
                 })
                 .map_err(|e| e.to_string())?;
             workers.push(worker);
@@ -245,5 +285,32 @@ fn main() -> ExitCode {
             eprintln!("{message}");
             ExitCode::FAILURE
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use chess_engine::types::PieceType;
+
+    #[test]
+    fn handicaps_take_pieces_from_one_side_only() {
+        let mut random = Random(1);
+        let start = Position::startpos();
+        let mut taken = [0; 3];
+        for _ in 0..1_000 {
+            let pos = handicap(&start, &mut random).unwrap_or(start.clone());
+            let lost = [Color::White, Color::Black].map(|c| 16 - pos.color(c).count());
+            assert!(lost[0] == 0 || lost[1] == 0, "{pos}");
+            taken[(lost[0] + lost[1]) as usize] += 1;
+            for color in [Color::White, Color::Black] {
+                assert_eq!(pos.pieces(color, PieceType::Pawn).count(), 8, "{pos}");
+            }
+        }
+        // Two queens cannot be taken, which is one try in 64.
+        assert!(
+            taken[0] < 40 && taken[1] > 650 && taken[2] > 150,
+            "{taken:?}"
+        );
     }
 }

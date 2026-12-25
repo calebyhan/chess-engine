@@ -5,6 +5,8 @@
 #   bash submit.sh full    25 tasks of 8 CPUs for one hour (200 CPUs)
 #
 # For another size, give tasks and hours: bash submit.sh 50 2
+#
+# With HANDICAP=20 before it, 20% of the games start with a piece or two missing.
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -12,7 +14,7 @@ case "${1:-}" in
     test) tasks=1 hours=0.05 ;;
     full) tasks=25 hours=1 ;;
     [1-9]*) tasks=$1 hours=${2:?give the hours too} ;;
-    *) sed -n '2,8s/^# \?//p' "${0##*/}"; exit 1 ;;
+    *) sed -n '2,10s/^# \?//p' "${0##*/}"; exit 1 ;;
 esac
 # The account's limit is 1000 CPUs. Stay well below it.
 if ((tasks > 100)); then echo "At most 100 tasks (800 CPUs)."; exit 1; fi

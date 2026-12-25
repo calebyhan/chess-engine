@@ -27,7 +27,7 @@ seed=$((SLURM_ARRAY_JOB_ID * 1000 + SLURM_ARRAY_TASK_ID))
 run=results/run-$SLURM_ARRAY_JOB_ID
 mkdir -p "$run"
 out=$run/task-$(printf '%03d' "$SLURM_ARRAY_TASK_ID")
-./datagen "$out" "$HOURS" "$SLURM_CPUS_PER_TASK" "$seed" | tail -n 1
+./datagen "$out" "$HOURS" "$SLURM_CPUS_PER_TASK" "$seed" ${HANDICAP:+5000 "$HANDICAP"} | tail -n 1
 
 for file in "$out"/part-*.bin; do
     (($(stat -c %s "$file") % 32 == 0)) || { echo "$file is cut off."; exit 1; }
