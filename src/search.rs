@@ -597,12 +597,28 @@ impl Searcher<'_> {
         let selective =
             beta - alpha == 1 && !in_check && beta.abs() < MATE_BOUND && !self.limits.full_width;
 
+        // What an earlier search found here is a better guess than the
+        // evaluation.
+        let mut guess = 0;
+        if selective {
+            guess = self.evaluate();
+            if let Some(e) = entry
+                && e.score.abs() < MATE_BOUND
+                && match e.bound {
+                    Bound::Exact => true,
+                    Bound::Lower => e.score > guess,
+                    Bound::Upper => e.score < guess,
+                }
+            {
+                guess = e.score;
+            }
+        }
+
         // So far ahead that the opponent is unlikely to catch up in the few
         // plies left.
         if selective && depth <= 6 {
-            let eval = self.evaluate();
-            if eval - 80 * depth as i32 >= beta {
-                return eval;
+            if guess - 80 * depth as i32 >= beta {
+                return guess;
             }
         }
 
@@ -612,7 +628,7 @@ impl Searcher<'_> {
             && depth >= 3
             && self.passed_at != Some(ply)
             && self.game.position().has_pieces(side)
-            && self.evaluate() >= beta
+            && guess >= beta
         {
             let reduced = depth.saturating_sub(4 + depth / 4);
             self.played[ply] = None;
@@ -653,7 +669,7 @@ impl Searcher<'_> {
         let original_alpha = alpha;
         // So far behind that a quiet move is unlikely to catch up.
         let hope = if selective && depth <= 4 {
-            self.evaluate() + 100 + 100 * depth as i32
+            guess + 100 + 100 * depth as i32
         } else {
             INFINITY
         };
