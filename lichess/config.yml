@@ -1,0 +1,76 @@
+# Settings for lichess-bot. scripts\lichess.ps1 runs it from the root of the
+# repository, so paths start there. Never write the token here: the script reads
+# it from lichess.token, which Git ignores.
+token: ""
+url: "https://lichess.org/"
+
+engine:
+  dir: "builds"
+  name: "lichess.exe"
+  protocol: "uci"
+  ponder: false # the engine cannot
+  uci_options:
+    Move Overhead: 100
+    Threads: 4 # of 8 cores
+    Hash: 512
+  draw_or_resign:
+    resign_enabled: false
+    offer_draw_enabled: false
+  online_moves: # the engine plays every move itself, so no books or tablebases
+    chessdb_book:
+      enabled: false
+    lichess_cloud_analysis:
+      enabled: false
+    lichess_opening_explorer:
+      enabled: false
+    online_egtb:
+      enabled: false
+
+move_overhead: 500 # milliseconds for the connection
+quit_after_all_games_finish: true # Ctrl+C finishes the current game first
+
+challenge:
+  concurrency: 1
+  sort_by: "first"
+  accept_bot: true
+  bullet_requires_increment: true
+  min_base: 60
+  max_base: 1800
+  min_increment: 0
+  max_increment: 20
+  max_simultaneous_games_per_user: 1
+  variants:
+    - standard
+  time_controls:
+    - bullet
+    - blitz
+    - rapid
+  modes:
+    - casual
+    - rated
+
+# No chat messages.
+greeting:
+  hello: ""
+  goodbye: ""
+  hello_spectators: ""
+  goodbye_spectators: ""
+
+pgn_directory: "data/lichess"
+pgn_file_grouping: "all"
+
+# Challenge another bot after ten minutes without a game. Lichess allows 100 games
+# a day between bots.
+matchmaking:
+  allow_matchmaking: true
+  challenge_variant: "standard"
+  challenge_timeout: 10
+  challenge_initial_time:
+    - 180
+    - 300
+  challenge_increment:
+    - 2
+    - 3
+  opponent_rating_difference: 600
+  challenge_mode: "rated"
+  challenge_filter: "coarse"

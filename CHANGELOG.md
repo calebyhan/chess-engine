@@ -2,6 +2,18 @@
 
 Newest first. Each entry gives the change, its test result and the commit.
 
+## Phase 7: play on Lichess (in progress)
+
+The engine connects through lichess-bot 2026.12.22.1 (`3049dc9`, AGPL 3.0, used
+unchanged), which was last updated two days before. It and Python 3.13.18 are
+installed inside `tools\`, not on the system. See `lichess\README.md`.
+
+| Check | Result |
+|---|---|
+| `lichess\test_game.py`: a whole game through lichess-bot against its stand-in for Lichess, 20 s + 0.5 s, both sides this engine | Won by checkmate in 48 moves, no illegal move, slowest move 2.2 s, 2.5 s left |
+| lichess-bot's own UCI and reconnection tests | 4 passed |
+| `scripts\lichess.ps1` without a token | Refuses to start |
+
 ## Phase 6: grow the network (2026-12-24)
 
 Matches: 2 s plus 20 ms per move, SPRT bounds [0, 10].
