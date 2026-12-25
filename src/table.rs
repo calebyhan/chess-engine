@@ -1,7 +1,8 @@
 //! The transposition table: results of earlier searches, found by position.
 
-use crate::search::MATE_BOUND;
+use crate::search::{MATE_BOUND, Memory};
 use crate::types::Move;
+use std::sync::Mutex;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 pub const DEFAULT_MEGABYTES: usize = 16;
@@ -41,6 +42,8 @@ pub struct Table {
     slots: Vec<Slot>,
     /// Counts searches, so that results from old ones are replaced first.
     generation: u64,
+    /// What earlier searches learned about moves, one for each thread.
+    memories: Mutex<Vec<Memory>>,
 }
 
 impl Table {
@@ -51,12 +54,24 @@ impl Table {
         Table {
             slots,
             generation: 0,
+            memories: Mutex::default(),
         }
     }
 
     pub fn clear(&mut self) {
         self.slots.fill_with(Slot::default);
         self.generation = 0;
+        self.memories = Mutex::default();
+    }
+
+    pub fn take_memory(&self) -> Option<Memory> {
+        self.memories.lock().ok()?.pop()
+    }
+
+    pub fn keep_memory(&self, memory: Memory) {
+        if let Ok(mut memories) = self.memories.lock() {
+            memories.push(memory);
+        }
     }
 
     pub fn start_search(&mut self) {

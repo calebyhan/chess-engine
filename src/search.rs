@@ -153,8 +153,7 @@ pub fn search(
         root_score: 0,
         previous: Vec::new(),
         killers: [[None; 2]; MAX_PLY],
-        history: [[[0; 64]; 64]; 2],
-        replies: new_replies(),
+        memory: table.take_memory().unwrap_or_else(Memory::new),
         played: [None; MAX_PLY + 2],
         passed_at: None,
     };
@@ -195,6 +194,7 @@ pub fn search(
         }
     }
     result.nodes = s.nodes;
+    table.keep_memory(s.memory);
     result
 }
 
@@ -202,12 +202,28 @@ pub fn search(
 const PIECE_SQUARES: usize = 2 * 6 * 64;
 type Replies = [[i16; PIECE_SQUARES]; PIECE_SQUARES];
 
-fn new_replies() -> Box<[Replies; 2]> {
-    // Too large for the stack.
-    vec![[[0; PIECE_SQUARES]; PIECE_SQUARES]; 2]
-        .into_boxed_slice()
-        .try_into()
-        .expect("two tables")
+/// What a thread has learned about moves. The table keeps it for the next
+/// search of the same game.
+pub struct Memory {
+    /// How often each quiet move has caused a cutoff, by side, from and to.
+    history: Box<[[[i32; 64]; 64]; 2]>,
+    /// The same for a quiet move as an answer to the moves one and two plies
+    /// before it. Each move is known by its piece and target square.
+    replies: Box<[Replies; 2]>,
+}
+
+impl Memory {
+    fn new() -> Memory {
+        // The replies are too large for the stack.
+        let replies = vec![[[0; PIECE_SQUARES]; PIECE_SQUARES]; 2]
+            .into_boxed_slice()
+            .try_into()
+            .expect("two tables");
+        Memory {
+            history: Box::new([[[0; 64]; 64]; 2]),
+            replies,
+        }
+    }
 }
 
 struct Searcher<'a> {
@@ -229,11 +245,7 @@ struct Searcher<'a> {
     previous: Vec<Move>,
     /// The last two quiet moves that caused a cutoff at each ply.
     killers: [[Option<Move>; 2]; MAX_PLY],
-    /// How often each quiet move has caused a cutoff, by side, from and to.
-    history: [[[i32; 64]; 64]; 2],
-    /// The same for a quiet move as an answer to the moves one and two plies
-    /// before it. Each move is known by its piece and target square.
-    replies: Box<[Replies; 2]>,
+    memory: Memory,
     /// The piece and target square of the move made at each ply, if any.
     played: [Option<usize>; MAX_PLY + 2],
     /// The ply reached by passing the turn, where passing again is pointless.
@@ -380,10 +392,10 @@ impl Searcher<'_> {
     fn quiet_history(&self, m: Move, ply: usize) -> i32 {
         let side = self.game.position().side_to_move().index();
         let own = self.piece_square(m);
-        self.history[side][m.from().index()][m.to().index()]
+        self.memory.history[side][m.from().index()][m.to().index()]
             + self
                 .earlier_moves(ply)
-                .map(|(table, played)| i32::from(self.replies[table][played][own]))
+                .map(|(table, played)| i32::from(self.memory.replies[table][played][own]))
                 .sum::<i32>()
     }
 
@@ -391,11 +403,11 @@ impl Searcher<'_> {
     /// The closer it already is, the less it moves.
     fn adjust_history(&mut self, m: Move, bonus: i32, ply: usize) {
         let side = self.game.position().side_to_move().index();
-        let h = &mut self.history[side][m.from().index()][m.to().index()];
+        let h = &mut self.memory.history[side][m.from().index()][m.to().index()];
         *h += bonus - *h * bonus.abs() / HISTORY_LIMIT;
         let own = self.piece_square(m);
         for (table, played) in self.earlier_moves(ply) {
-            let h = &mut self.replies[table][played][own];
+            let h = &mut self.memory.replies[table][played][own];
             *h += (bonus - i32::from(*h) * bonus.abs() / HISTORY_LIMIT) as i16;
         }
     }
