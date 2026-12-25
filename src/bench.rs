@@ -3,7 +3,7 @@
 //! evaluation does.
 
 use crate::game::Game;
-use crate::search::{Limits, search};
+use crate::search::{Limits, STACK_BYTES, search};
 use crate::table::{DEFAULT_MEGABYTES, Table};
 use std::sync::atomic::AtomicBool;
 use std::time::{Duration, Instant};
@@ -27,7 +27,18 @@ const POSITIONS: [&str; 12] = [
     "4k3/P6P/8/8/8/8/p6p/4K3 w - - 0 1",
 ];
 
+/// Runs on a thread of its own, since the main one has too little stack for the deepest
+/// lines when the build is not optimised for speed.
 pub fn bench(depth: u32) -> (u64, Duration) {
+    std::thread::Builder::new()
+        .stack_size(STACK_BYTES)
+        .spawn(move || run(depth))
+        .expect("could not start the bench thread")
+        .join()
+        .expect("bench does not panic")
+}
+
+fn run(depth: u32) -> (u64, Duration) {
     let mut table = Table::new(DEFAULT_MEGABYTES);
     let start = Instant::now();
     let stop = AtomicBool::new(false);
