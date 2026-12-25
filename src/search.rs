@@ -6,7 +6,7 @@
 
 use crate::exchange::exchange;
 use crate::game::Game;
-use crate::movegen::MoveList;
+use crate::movegen::{MAX_MOVES, MoveList};
 use crate::network::Evaluator;
 use crate::position::Undo;
 use crate::table::{Bound, Entry, Table};
@@ -237,6 +237,18 @@ fn late_move_reduction(depth: u32, index: usize, wide_window: bool) -> u32 {
     table.saturating_sub(u32::from(wide_window)).min(depth - 2)
 }
 
+/// The first of the highest ranks from `start` on.
+#[inline]
+fn best_index(ranks: &[i32], start: usize) -> usize {
+    let mut best = start;
+    for i in start + 1..ranks.len() {
+        if ranks[i] > ranks[best] {
+            best = i;
+        }
+    }
+    best
+}
+
 /// Whether a move changes material: a capture or a promotion.
 #[inline(always)]
 fn is_forcing(m: Move) -> bool {
@@ -437,7 +449,10 @@ impl Searcher<'_> {
             Some(&m) if ply == 0 => Some(m),
             _ => entry.and_then(|e| e.best),
         };
-        moves.sort_by_key(|&m| Reverse(self.move_rank(m, first, ply)));
+        let mut ranks = [0; MAX_MOVES];
+        for (rank, &m) in ranks.iter_mut().zip(moves.iter()) {
+            *rank = self.move_rank(m, first, ply);
+        }
 
         let original_alpha = alpha;
         // So far behind that a quiet move is unlikely to catch up.
@@ -450,7 +465,12 @@ impl Searcher<'_> {
         let reduce = depth >= 3 && !in_check && !self.limits.full_width;
         let mut best = -INFINITY;
         let mut best_move = None;
-        for (i, &m) in moves.iter().enumerate() {
+        for i in 0..moves.len() {
+            // Most nodes need only the first few moves in order.
+            let next = best_index(&ranks[..moves.len()], i);
+            ranks[i..=next].rotate_right(1);
+            moves[i..=next].rotate_right(1);
+            let m = moves[i];
             let undo = self.make(m);
             if depth > 1 {
                 self.table.prefetch(self.game.position().hash());

@@ -7,10 +7,13 @@ use crate::position::Position;
 use crate::types::{CastlingRights, Color, Move, PieceType, Square};
 use std::ops::{Deref, DerefMut};
 
-/// A fixed-size list of moves. No position reachable in a game has more than
-/// 218 legal moves, and FEN parsing rejects impossible piece sets.
+/// No position reachable in a game has more than 218 legal moves, and FEN parsing
+/// rejects impossible piece sets.
+pub const MAX_MOVES: usize = 256;
+
+/// A fixed-size list of moves.
 pub struct MoveList {
-    moves: [Move; 256],
+    moves: [Move; MAX_MOVES],
     len: usize,
 }
 
@@ -18,7 +21,7 @@ impl MoveList {
     #[inline(always)]
     pub fn new() -> MoveList {
         MoveList {
-            moves: [Move::NULL; 256],
+            moves: [Move::NULL; MAX_MOVES],
             len: 0,
         }
     }
