@@ -233,7 +233,12 @@ pub struct Memory {
     /// How far search results have been from the evaluation, by side to move and
     /// a feature of the position: its pawns, then each side's other pieces.
     corrections: Box<[[[i16; CORRECTIONS]; 3]; 2]>,
+    /// Recent results of the network. The upper 48 bits are those of the
+    /// position's hash, the rest is the score.
+    evals: Box<[u64; EVALS]>,
 }
+
+const EVALS: usize = 1 << 16;
 
 impl Memory {
     fn new() -> Memory {
@@ -249,6 +254,10 @@ impl Memory {
                 .into_boxed_slice()
                 .try_into()
                 .expect("two sides"),
+            evals: vec![0; EVALS]
+                .into_boxed_slice()
+                .try_into()
+                .expect("as many as asked for"),
         }
     }
 }
@@ -335,7 +344,16 @@ impl Searcher<'_> {
     /// Centipawns for the side to move.
     #[inline]
     fn evaluate(&mut self) -> i32 {
-        let eval = self.evaluator.evaluate(self.game.position().side_to_move());
+        // Transpositions and repeated searches ask for the same positions again.
+        let hash = self.game.position().hash();
+        let slot = &mut self.memory.evals[hash as usize % EVALS];
+        let eval = if *slot >> 16 == hash >> 16 {
+            i32::from(*slot as i16)
+        } else {
+            let eval = self.evaluator.evaluate(self.game.position().side_to_move());
+            *slot = hash >> 16 << 16 | u64::from(eval as i16 as u16);
+            eval
+        };
         if self.limits.full_width {
             return eval;
         }
