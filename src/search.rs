@@ -154,6 +154,8 @@ pub fn search(
         previous: Vec::new(),
         killers: [[None; 2]; MAX_PLY],
         history: [[[0; 64]; 64]; 2],
+        replies: new_replies(),
+        played: [None; MAX_PLY + 2],
         passed_at: None,
     };
     for depth in 1..=limits.depth.unwrap_or(MAX_DEPTH).clamp(1, MAX_DEPTH) {
@@ -196,6 +198,18 @@ pub fn search(
     result
 }
 
+/// Pieces of both sides times squares.
+const PIECE_SQUARES: usize = 2 * 6 * 64;
+type Replies = [[i16; PIECE_SQUARES]; PIECE_SQUARES];
+
+fn new_replies() -> Box<[Replies; 2]> {
+    // Too large for the stack.
+    vec![[[0; PIECE_SQUARES]; PIECE_SQUARES]; 2]
+        .into_boxed_slice()
+        .try_into()
+        .expect("two tables")
+}
+
 struct Searcher<'a> {
     game: Game,
     /// Follows every move made in `game` during the search.
@@ -217,6 +231,11 @@ struct Searcher<'a> {
     killers: [[Option<Move>; 2]; MAX_PLY],
     /// How often each quiet move has caused a cutoff, by side, from and to.
     history: [[[i32; 64]; 64]; 2],
+    /// The same for a quiet move as an answer to the moves one and two plies
+    /// before it. Each move is known by its piece and target square.
+    replies: Box<[Replies; 2]>,
+    /// The piece and target square of the move made at each ply, if any.
+    played: [Option<usize>; MAX_PLY + 2],
     /// The ply reached by passing the turn, where passing again is pointless.
     passed_at: Option<usize>,
 }
@@ -333,26 +352,61 @@ impl Searcher<'_> {
         } else if self.killers[ply][1] == Some(m) {
             KILLER
         } else {
-            self.history[self.game.position().side_to_move().index()][m.from().index()]
-                [m.to().index()]
+            self.quiet_history(m, ply)
         }
+    }
+
+    /// Where a move of the side to move is kept in `replies`.
+    #[inline(always)]
+    fn piece_square(&self, m: Move) -> usize {
+        let pos = self.game.position();
+        let piece = pos.piece_on(m.from()).map_or(0, |p| p.index());
+        (pos.side_to_move().index() * 6 + piece) * 64 + m.to().index()
+    }
+
+    /// The moves one and two plies before `ply`, with the table for each.
+    #[inline(always)]
+    fn earlier_moves(&self, ply: usize) -> impl Iterator<Item = (usize, usize)> + use<> {
+        let one = if ply >= 1 { self.played[ply - 1] } else { None };
+        let two = if ply >= 2 { self.played[ply - 2] } else { None };
+        [one, two]
+            .into_iter()
+            .enumerate()
+            .filter_map(|(table, played)| Some((table, played?)))
+    }
+
+    /// How well a quiet move has done before, here and as an answer.
+    #[inline]
+    fn quiet_history(&self, m: Move, ply: usize) -> i32 {
+        let side = self.game.position().side_to_move().index();
+        let own = self.piece_square(m);
+        self.history[side][m.from().index()][m.to().index()]
+            + self
+                .earlier_moves(ply)
+                .map(|(table, played)| i32::from(self.replies[table][played][own]))
+                .sum::<i32>()
     }
 
     /// Moves a quiet move's history towards `HISTORY_LIMIT` or its negative.
     /// The closer it already is, the less it moves.
-    fn adjust_history(&mut self, m: Move, bonus: i32) {
+    fn adjust_history(&mut self, m: Move, bonus: i32, ply: usize) {
         let side = self.game.position().side_to_move().index();
         let h = &mut self.history[side][m.from().index()][m.to().index()];
         *h += bonus - *h * bonus.abs() / HISTORY_LIMIT;
+        let own = self.piece_square(m);
+        for (table, played) in self.earlier_moves(ply) {
+            let h = &mut self.replies[table][played][own];
+            *h += (bonus - i32::from(*h) * bonus.abs() / HISTORY_LIMIT) as i16;
+        }
     }
 
     /// Learns from a quiet move that refuted the opponent's last move, and from
     /// the quiet moves in `failed` that were tried first and did not.
     fn reward_quiet(&mut self, m: Move, failed: &[Move], depth: u32, ply: usize) {
         let bonus = (depth * depth * 16).min(2_000) as i32;
-        self.adjust_history(m, bonus);
+        self.adjust_history(m, bonus, ply);
         for &f in failed.iter().filter(|&&f| !is_forcing(f)) {
-            self.adjust_history(f, -bonus);
+            self.adjust_history(f, -bonus, ply);
         }
         if self.killers[ply][0] != Some(m) {
             self.killers[ply][1] = self.killers[ply][0];
@@ -431,6 +485,7 @@ impl Searcher<'_> {
             && self.evaluate() >= beta
         {
             let reduced = depth.saturating_sub(4 + depth / 4);
+            self.played[ply] = None;
             let undo = self.game.make_null();
             self.passed_at = Some(ply + 1);
             let score = -self.negamax(-beta, -beta + 1, reduced, ply + 1);
@@ -482,6 +537,7 @@ impl Searcher<'_> {
             ranks[i..=next].rotate_right(1);
             moves[i..=next].rotate_right(1);
             let m = moves[i];
+            self.played[ply] = Some(self.piece_square(m));
             let undo = self.make(m);
             if depth > 1 {
                 self.table.prefetch(self.game.position().hash());
