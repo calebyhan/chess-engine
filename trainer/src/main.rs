@@ -5,7 +5,7 @@
 //! Checkpoints go to `data/networks`. The layout must match `src/network.rs`.
 
 use bullet_lib::{
-    game::inputs::Chess768,
+    game::{inputs::Chess768, outputs::MaterialCount},
     nn::optimiser::AdamW,
     trainer::{
         save::SavedFormat,
@@ -15,6 +15,8 @@ use bullet_lib::{
     value::{ValueTrainerBuilder, loader::DirectSequentialDataLoader},
 };
 
+/// Sets of output weights, chosen by the number of pieces left.
+const OUTPUTS: usize = 8;
 const SCALE: f32 = 400.0;
 const HIDDEN_ONE: i16 = 255;
 const OUTPUT_ONE: i16 = 64;
@@ -33,21 +35,26 @@ fn main() {
         // times an activation fits 16 bits in the engine.
         .optimiser(AdamW)
         .inputs(Chess768)
+        .output_buckets(MaterialCount::<OUTPUTS>)
         .save_format(&[
             SavedFormat::id("l0w").round().quantise::<i16>(HIDDEN_ONE),
             SavedFormat::id("l0b").round().quantise::<i16>(HIDDEN_ONE),
-            SavedFormat::id("l1w").round().quantise::<i16>(OUTPUT_ONE),
+            // Transposed, so that each set is stored in one piece.
+            SavedFormat::id("l1w")
+                .round()
+                .quantise::<i16>(OUTPUT_ONE)
+                .transpose(),
             SavedFormat::id("l1b")
                 .round()
                 .quantise::<i16>(HIDDEN_ONE * OUTPUT_ONE),
         ])
         .loss_fn(|output, target| output.sigmoid().squared_error(target))
-        .build(|builder, own_inputs, other_inputs| {
+        .build(|builder, own_inputs, other_inputs, outputs| {
             let layer = builder.new_affine("l0", 768, hidden);
-            let output = builder.new_affine("l1", 2 * hidden, 1);
+            let output = builder.new_affine("l1", 2 * hidden, OUTPUTS);
             let own = layer.forward(own_inputs).screlu();
             let other = layer.forward(other_inputs).screlu();
-            output.forward(own.concat(other))
+            output.forward(own.concat(other)).select(outputs)
         });
 
     let schedule = TrainingSchedule {

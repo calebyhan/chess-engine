@@ -2,7 +2,8 @@
 //!
 //! Each side sees the board from its own end as 768 inputs, one per kind of
 //! piece, owner and square. A hidden layer of `HIDDEN` values is kept for each
-//! side, and a weighted sum of both gives the score for the side to move.
+//! side, and a weighted sum of both gives the score for the side to move. The
+//! weights of that sum depend on how many pieces are left.
 //!
 //! A move changes only a few inputs, so the hidden layers are updated from
 //! those of the position before instead of being worked out from nothing.
@@ -12,6 +13,8 @@ use crate::types::{Color, Move, PieceType, Square};
 
 const HIDDEN: usize = 1024;
 const INPUTS: usize = 768;
+/// Sets of output weights, each for an equal range of piece counts.
+const OUTPUTS: usize = 8;
 /// The network's output 1.0 in centipawns.
 const SCALE: i32 = 400;
 /// What 1.0 is stored as in the hidden layer, and in the output weights.
@@ -28,8 +31,8 @@ struct Network {
     input_weights: [Hidden; INPUTS],
     input_bias: Hidden,
     /// Own side first.
-    output_weights: [Hidden; 2],
-    output_bias: i16,
+    output_weights: [[Hidden; 2]; OUTPUTS],
+    output_bias: [i16; OUTPUTS],
 }
 
 // SAFETY: any bytes are valid 16-bit integers, and `transmute` checks the size.
@@ -146,13 +149,15 @@ impl Accumulator {
         }
     }
 
-    /// Centipawns for `side`, which is to move.
-    fn score(&self, side: Color) -> i32 {
-        let us = side.index();
-        let sum = output_sum(&self.0[us], &NETWORK.output_weights[0])
-            + output_sum(&self.0[us ^ 1], &NETWORK.output_weights[1]);
+    /// Centipawns for the side to move in `pos`, which this must belong to.
+    fn score(&self, pos: &Position) -> i32 {
+        let us = pos.side_to_move().index();
+        // From 2 to 32 pieces.
+        let bucket = (pos.occupied().count() as usize - 2) / 32usize.div_ceil(OUTPUTS);
+        let weights = &NETWORK.output_weights[bucket];
+        let sum = output_sum(&self.0[us], &weights[0]) + output_sum(&self.0[us ^ 1], &weights[1]);
         // The activation squares its input, which leaves one factor too many.
-        let output = sum / HIDDEN_ONE + i32::from(NETWORK.output_bias);
+        let output = sum / HIDDEN_ONE + i32::from(NETWORK.output_bias[bucket]);
         let score = i64::from(output) * i64::from(SCALE) / i64::from(HIDDEN_ONE * OUTPUT_ONE);
         score.clamp(i64::from(-MAX_SCORE), i64::from(MAX_SCORE)) as i32
     }
@@ -204,7 +209,7 @@ fn output_sum(values: &Hidden, weights: &Hidden) -> i32 {
 
 /// Centipawns from the point of view of the side to move.
 pub fn evaluate(pos: &Position) -> i32 {
-    Accumulator::new(pos).score(pos.side_to_move())
+    Accumulator::new(pos).score(pos)
 }
 
 #[derive(Clone)]
@@ -257,10 +262,11 @@ impl Evaluator {
         self.last -= 1;
     }
 
-    /// Centipawns for `side`, which is to move after the moves made so far.
-    pub fn evaluate(&mut self, side: Color) -> i32 {
+    /// Centipawns for the side to move in `pos`, reached by the moves made so far.
+    pub fn evaluate(&mut self, pos: &Position) -> i32 {
+        let side = pos.side_to_move().index();
         let last = self.last;
-        if let Some(score) = self.steps[last].scores[side.index()] {
+        if let Some(score) = self.steps[last].scores[side] {
             return score;
         }
         let mut from = last;
@@ -274,8 +280,8 @@ impl Evaluator {
             step.ready = true;
         }
         let step = &mut self.steps[last];
-        let score = step.acc.score(side);
-        step.scores[side.index()] = Some(score);
+        let score = step.acc.score(pos);
+        step.scores[side] = Some(score);
         score
     }
 }
@@ -303,7 +309,7 @@ mod tests {
     fn walk(pos: &mut Position, evaluator: &mut Evaluator, depth: u32) {
         // Skipping some levels exercises several updates at once.
         if depth != 1 {
-            assert_eq!(evaluator.evaluate(pos.side_to_move()), evaluate(pos));
+            assert_eq!(evaluator.evaluate(pos), evaluate(pos));
             assert_eq!(evaluator.steps[evaluator.last].acc, Accumulator::new(pos));
         }
         if depth == 0 {
@@ -320,7 +326,7 @@ mod tests {
 
     #[test]
     fn output_weights_fit_the_fast_sum() {
-        let weights = NETWORK.output_weights.as_flattened();
+        let weights = NETWORK.output_weights.as_flattened().as_flattened();
         assert!(weights.iter().all(|w| w.abs() <= 127));
     }
 

@@ -372,7 +372,7 @@ impl Searcher<'_> {
         let eval = if *slot >> 16 == hash >> 16 {
             i32::from(*slot as i16)
         } else {
-            let eval = self.evaluator.evaluate(self.game.position().side_to_move());
+            let eval = self.evaluator.evaluate(self.game.position());
             *slot = hash >> 16 << 16 | u64::from(eval as i16 as u16);
             eval
         };
