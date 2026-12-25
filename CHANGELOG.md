@@ -35,9 +35,17 @@ engines scored -0.2 ± 5.4 over 4,000 games.
 | Skip working out exchanges that cannot lose enough | Same bench, about 2% faster | `646ce0e` |
 | Look deeper after a move that has no alternative, less deeply otherwise | 3,214, 426 / 349 / 2,439, +8.3 ± 5.6. Third version of this idea | `30bb09e` |
 | Look only at captures when far behind | 4,506, 605 / 512 / 3,389, +7.2 ± 4.8 | `dbe0613` |
+| Settings tuned again, now 29, for the larger network | 778, 144 / 54 / 580, +40.4 ± 12.1 | `ecfc54a` |
+| Judge quiet moves by whether they enter or leave attacked squares too | 4,002, 513 / 432 / 3,057, +7.0 ± 4.9 | `4328ddd` |
+| Same network shape, trained on 1.16 billion positions of rounds three and four | 2,394, 355 / 283 / 1,756, +10.5 ± 6.8 | `e75b7a8` |
+| Cut no corners once the score is beyond 2,500, together with the network above | 3,696, 519 / 442 / 2,735, +7.2 ± 5.5 against the version before both | `cb654e2` |
 
 `4b09db8` still carried the old network by mistake. `8c4543e` puts in the one that was matched.
-The tuned settings were played against the latter.
+The first tuned settings were played against the latter.
+
+The last fix came from a test. With the new network the engine sometimes missed a mate
+in two with four threads at depth 10, because the rules that skip moves also apply when
+far ahead. Now it finds that mate at depth 3.
 
 ### Tuning
 
@@ -47,6 +55,10 @@ The tuned settings were played against the latter.
 settings, including three ideas that had not been decided on their own: skipping quiet
 moves after many others, skipping those with a bad history, and using whether the
 evaluation is rising.
+
+The second run, `20261225-063125-d81a70b712`, took 1.5 hours on 256 CPUs. It added when to
+look deeper after a move without alternative and when to look at captures only, and it
+raised the depths up to which some rules apply.
 
 ### Not kept
 
@@ -69,6 +81,22 @@ evaluation is rising.
 | Reduce captures that lose material | 8,000, 932 / 908 / 6,160, +1.0 ± 3.6, undecided |
 | 1,024 hidden values with 4 king buckets | 2,364, 354 / 428 / 1,582, -10.9 ± 7.7, rejected |
 | 2,048 hidden values, 8 output buckets, 200 superbatches, against 1,536 | 814, 84 / 131 / 599, -20.1 ± 11.6, rejected. Too slow for what it adds |
+| Think longer when alternatives took most of the work | 1,598, 165 / 202 / 1,231, -8.0 ± 7.5, rejected |
+| Reduce more where most replies are refuted | 2,306, 257 / 293 / 1,756, -5.4 ± 6.6, rejected |
+| Look deeper or less deeply after a reduced move surprises | 8,000, 1,000 / 923 / 6,077, +3.3 ± 3.6, undecided |
+| Trust a capture that beats a higher bound in a shallow search | 8,000, 1,002 / 988 / 6,010, +0.6 ± 3.6, undecided |
+| Order quiet moves by the own move before last too | 2,194, 264 / 299 / 1,631, -5.5 ± 7.1, rejected |
+| Credit quiet moves by what they do to the evaluation | 784, 40 / 231 / 513, -86.4 ± 13.1, rejected |
+| Expect fewer moves, so think longer on each | 8,000, 1,018 / 939 / 6,043, +3.4 ± 3.6, undecided |
+| Allow more time for a single move | 8,000, 960 / 902 / 6,138, +2.5 ± 3.5, undecided |
+| Reduce less where a wide window was searched before | 5,624, 663 / 679 / 4,282, -1.0 ± 4.3, rejected |
+| Lower the evaluation as the fifty-move draw comes closer | 5,446, 592 / 603 / 4,251, -0.7 ± 4.1, rejected |
+| Judge quiet moves by how they did with similar pawns too | 2,406, 261 / 294 / 1,851, -4.8 ± 6.2, rejected |
+| Reduce late quiet checks too, but less | 8,000, 924 / 876 / 6,200, +2.1 ± 3.5, undecided |
+| Reduce from the second move on where the window is narrow | 8,000, 960 / 900 / 6,140, +2.6 ± 3.5, undecided |
+| Two small layers after 1,536 hidden values, round three data | 1,616, 222 / 268 / 1,126, -9.9 ± 8.8, rejected. Its error is 2% lower, but it searched 17% fewer positions per second |
+| The same on round four data alone, after a speedup | 808, 108 / 163 / 537, -23.7 ± 14.0, rejected. It also failed the test that a queen up scores more than 800 for both sides to move |
+| The same on rounds three and four | 7,848, 1,104 / 996 / 5,748, +4.8 ± 3.8, accepted, but not kept because it fails the same test |
 
 Accepted, but replaced by a network that combines them before being merged: 1,024 hidden
 values for 120 superbatches instead of 40 (3,202 games, 530 / 445 / 2,227, +9.2 ± 6.4) and

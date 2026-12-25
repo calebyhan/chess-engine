@@ -91,3 +91,29 @@ means one set of output weights for each range of the number of pieces.
 | `r3-h512-o8` | 512, 8 output buckets | 40 | PC | `6c55573ad9668e66f218fe5b9adc1dadfaa14711eb8d19edd3774e9df4246a51` | No, not matched |
 | `r3-h1024-k4` | 1,024, 4 king buckets | 60 | Longleaf | `c982c49b3bd451dd8f10073e14dd7ac6ab3a7e81623b1fb280f3bc4c0089235f` | No, lost its match |
 | `r3-h2048-o8-200` | 2,048, 8 output buckets | 200 | Longleaf | `db6da4edf6843723982ecbcbae3e44db8b19e66642501d22b926f56162b84abc` | No, lost its match |
+
+## r34-h1536-o8-200, in the engine (2026-12-25)
+
+- SHA-256: `65353d5705ed69a9f3c2cff67f53d602e438601d5a91174aa865cf832358c149`
+- Shape: 1,536 hidden values, 8 output buckets, as `r3-h1536-o8-200`
+- Data: tasks 1 to 49 of run `14336014` and tasks 1 to 31 of run `14373707`, shuffled
+  together, 1,156,483,263 positions
+  - Run `14373707` has 440,327,175 positions from 4,771,397 self-play games, 32 tasks of
+    8 threads for 3 hours, played by the engine at `231e646` with the network
+    `r3-h1024-o8`, bench 276502, 5,000 nodes per move
+  - White won 1,183,905, Black won 1,166,592, drawn 2,420,900
+  - Its task 32 was held out
+- Training: on Longleaf, 200 superbatches, otherwise as `r3-h1536-o8-200`
+
+Trained with the trainer on the branch `not-kept/layers-r34`, which adds layers of 16 and
+32 values, and not in the engine. The engine uses such networks after `arrange` has put
+their hidden values in a faster order.
+
+| Name | Hidden values | Data | Error on part 0 of task 50 of run `14336014` | SHA-256 |
+|---|---|---|---|---|
+| `r3-h1536-L-200` | 1,536 | Round three | 0.009068 | `80ef2d225489f416febf0799fdef20d48baa3ad2bff6a6bfef123f9f2f53fd29` |
+| `r4-h1536-L-200` | 1,536 | Round four, tasks 1 to 31 | 0.009705 | `99fa918b6987c5a4c73d5e3babd8c530853cc103ca8f95708991f233d1d4a3c0` |
+| `r34-h1536-L-200` | 1,536 | Both | 0.009090 | `555e329cd3e3be4c52dc9ca5e879e8da03ae4929fec26c18959b4f688e41bdd3` |
+| `r34-h1024-L-200` | 1,024 | Both | 0.009214 | `dfa903ea8c079a3c3ba3c3e32822adb9a82f289ebd697bfbf02079dba5e254ec` |
+
+For `r3-h1536-o8-200` this error is 0.009246.
