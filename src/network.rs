@@ -26,6 +26,8 @@ const SCALE: f32 = 400.0;
 const HIDDEN_ONE: i16 = 255;
 const PRODUCT_ONE: f32 = (255 * 255) as f32 / 512.0;
 const SECOND_ONE: f32 = 64.0;
+/// Turns sums of products times such weights into values.
+const SUM_SCALE: f32 = 1.0 / (PRODUCT_ONE * SECOND_ONE);
 /// Keeps scores clear of mate scores.
 const MAX_SCORE: f32 = 20_000.0;
 
@@ -174,26 +176,7 @@ impl Accumulator {
         multiply_halves(&self.0[us ^ 1], other);
         let sums = second_layer(&products, &NETWORK.second_weights[bucket]);
 
-        let mut third = NETWORK.third_bias[bucket];
-        for i in 0..SECOND {
-            let x = sums[i] as f32 / (PRODUCT_ONE * SECOND_ONE) + NETWORK.second_bias[bucket][i];
-            let x = x.clamp(0.0, 1.0);
-            for (sum, w) in third.iter_mut().zip(&NETWORK.third_weights[bucket][i]) {
-                *sum += x * x * w;
-            }
-        }
-        // Eight sums at a time, because the order of additions matters.
-        let mut output = [0.0; 8];
-        for (xs, ws) in third
-            .chunks_exact(8)
-            .zip(NETWORK.output_weights[bucket].chunks_exact(8))
-        {
-            for i in 0..8 {
-                let x = xs[i].clamp(0.0, 1.0);
-                output[i] += x * x * ws[i];
-            }
-        }
-        let output = output.iter().sum::<f32>() + NETWORK.output_bias[bucket];
+        let output = small_layers(&sums, bucket);
         (output * SCALE).clamp(-MAX_SCORE, MAX_SCORE) as i32
     }
 }
@@ -259,6 +242,79 @@ fn second_layer_plain(products: &Products, weights: &SecondWeights) -> [i32; SEC
     sums
 }
 
+/// What the second and third layer make of the sums. Both versions round alike,
+/// because they add in the same order.
+#[cfg(any(test, not(all(target_feature = "avx2", target_feature = "fma"))))]
+fn small_layers_plain(sums: &[i32; SECOND], bucket: usize) -> f32 {
+    let activate = |x: f32| x.clamp(0.0, 1.0) * x.clamp(0.0, 1.0);
+    // Inputs with even and odd numbers are added up apart.
+    let mut third = [NETWORK.third_bias[bucket], [0.0; THIRD]];
+    for (i, &sum) in sums.iter().enumerate() {
+        let x = activate((sum as f32).mul_add(SUM_SCALE, NETWORK.second_bias[bucket][i]));
+        for (sum, w) in third[i % 2]
+            .iter_mut()
+            .zip(&NETWORK.third_weights[bucket][i])
+        {
+            *sum = x.mul_add(*w, *sum);
+        }
+    }
+    let mut output = [0.0; 8];
+    for (i, w) in NETWORK.output_weights[bucket].iter().enumerate() {
+        output[i % 8] = activate(third[0][i] + third[1][i]).mul_add(*w, output[i % 8]);
+    }
+    output.iter().sum::<f32>() + NETWORK.output_bias[bucket]
+}
+
+#[cfg(not(all(target_feature = "avx2", target_feature = "fma")))]
+use small_layers_plain as small_layers;
+
+/// The same as `small_layers_plain`, eight values at a time.
+#[cfg(all(target_feature = "avx2", target_feature = "fma"))]
+#[inline]
+fn small_layers(sums: &[i32; SECOND], bucket: usize) -> f32 {
+    use std::arch::x86_64::*;
+    const { assert!(SECOND == 16 && THIRD == 32) };
+    // SAFETY: the build has AVX2 and FMA, and all arrays hold a whole number of
+    // vectors. The loads and stores do not need alignment.
+    unsafe {
+        let (zero, one) = (_mm256_setzero_ps(), _mm256_set1_ps(1.0));
+        let activate = |x| {
+            let x = _mm256_min_ps(_mm256_max_ps(x, zero), one);
+            _mm256_mul_ps(x, x)
+        };
+        let mut second = [0.0f32; SECOND];
+        for i in [0, 8] {
+            let x = _mm256_cvtepi32_ps(_mm256_loadu_si256(sums.as_ptr().add(i).cast()));
+            let bias = _mm256_loadu_ps(NETWORK.second_bias[bucket].as_ptr().add(i));
+            let x = activate(_mm256_fmadd_ps(x, _mm256_set1_ps(SUM_SCALE), bias));
+            _mm256_storeu_ps(second.as_mut_ptr().add(i), x);
+        }
+        let load = |values: &[f32; THIRD], i: usize| _mm256_loadu_ps(values.as_ptr().add(8 * i));
+        let mut even: [_; 4] = std::array::from_fn(|i| load(&NETWORK.third_bias[bucket], i));
+        let mut odd = [zero; 4];
+        for (xs, weights) in second
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .zip(NETWORK.third_weights[bucket].as_chunks::<2>().0)
+        {
+            let (a, b) = (_mm256_set1_ps(xs[0]), _mm256_set1_ps(xs[1]));
+            for i in 0..4 {
+                even[i] = _mm256_fmadd_ps(a, load(&weights[0], i), even[i]);
+                odd[i] = _mm256_fmadd_ps(b, load(&weights[1], i), odd[i]);
+            }
+        }
+        let mut sum = zero;
+        for i in 0..4 {
+            let x = activate(_mm256_add_ps(even[i], odd[i]));
+            sum = _mm256_fmadd_ps(x, load(&NETWORK.output_weights[bucket], i), sum);
+        }
+        let mut output = [0.0f32; 8];
+        _mm256_storeu_ps(output.as_mut_ptr(), sum);
+        output.iter().sum::<f32>() + NETWORK.output_bias[bucket]
+    }
+}
+
 #[cfg(not(target_feature = "avx2"))]
 use {multiply_halves_plain as multiply_halves, second_layer_plain as second_layer};
 
@@ -278,7 +334,8 @@ fn multiply_halves(values: &Hidden, products: &mut [u8]) {
             let a = _mm256_loadu_si256(values.as_ptr().add(i).cast());
             let b = _mm256_loadu_si256(values.as_ptr().add(HIDDEN / 2 + i).cast());
             let a = _mm256_min_epi16(_mm256_max_epi16(a, zero), one);
-            let b = _mm256_min_epi16(_mm256_max_epi16(b, zero), one);
+            // Where b is negative so is the product, which packing turns to zero.
+            let b = _mm256_min_epi16(b, one);
             // Keeps the upper 16 bits, so shifted by 7 the result is a * b / 512.
             _mm256_mulhi_epi16(_mm256_slli_epi16::<7>(a), b)
         };
@@ -505,10 +562,15 @@ mod tests {
                     std::array::from_fn(|k| weight(i * 64 + j * 4 + k).max(-127))
                 })
             });
-            assert_eq!(
-                second_layer(&products, &weights),
-                second_layer_plain(&products, &weights)
-            );
+            let sums = second_layer(&products, &weights);
+            assert_eq!(sums, second_layer_plain(&products, &weights));
+            let sums = sums.map(|sum| sum / 50);
+            for bucket in 0..OUTPUTS {
+                assert_eq!(
+                    small_layers(&sums, bucket),
+                    small_layers_plain(&sums, bucket)
+                );
+            }
         }
     }
 }
