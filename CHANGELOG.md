@@ -65,8 +65,9 @@ In the first match Black Marlin lost three games on time, by 1 to 5 ms, all on o
 Black Marlin is the official Linux build of its release 9.0, SHA-256 `980bd51860fc...`.
 Weiss was built there from its source.
 
-At 5 s plus 50 ms, `4328ddd` against `17e1e02`, the version before this phase: 1,920
-games, 1,231 / 24 / 665, **+256.8 ± 12.6**.
+At 5 s plus 50 ms, `cb654e2` against `17e1e02`, the version before this phase: 802
+games, 545 / 6 / 251, **+283.0 ± 20.9**. Before it, `4328ddd` scored +256.8 ± 12.6 over
+1,920 games, 1,231 / 24 / 665.
 
 ### Tuning
 

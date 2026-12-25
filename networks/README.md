@@ -117,3 +117,9 @@ their hidden values in a faster order.
 | `r34-h1024-L-200` | 1,024 | Both | 0.009214 | `dfa903ea8c079a3c3ba3c3e32822adb9a82f289ebd697bfbf02079dba5e254ec` |
 
 For `r3-h1536-o8-200` this error is 0.009246.
+
+## Data round five (2026-12-25)
+
+Run `14385268` on Longleaf has 199,641,855 positions, 32 tasks of 8 threads for 2 hours,
+played by the engine at `4328ddd` with the network `r3-h1536-o8-200`, bench 498435, 5,000
+nodes per move. Task 32 is held out.
