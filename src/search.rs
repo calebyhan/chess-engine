@@ -160,7 +160,27 @@ pub fn search(
     for depth in 1..=limits.depth.unwrap_or(MAX_DEPTH).clamp(1, MAX_DEPTH) {
         s.lines[0].clear();
         s.selective_depth = 0;
-        let score = s.negamax(-INFINITY, INFINITY, depth, 0);
+        // The score rarely changes much, and a narrow window searches faster.
+        let mut margin = 20;
+        let (mut alpha, mut beta) = (-INFINITY, INFINITY);
+        if depth >= 5 && result.score.abs() < MATE_BOUND && !limits.full_width {
+            alpha = result.score - margin;
+            beta = result.score + margin;
+        }
+        let score = loop {
+            let score = s.negamax(alpha, beta, depth, 0);
+            if s.aborted {
+                break score;
+            }
+            margin *= 2;
+            if score <= alpha {
+                alpha = if margin > 500 { -INFINITY } else { score - margin };
+            } else if score >= beta {
+                beta = if margin > 500 { INFINITY } else { score + margin };
+            } else {
+                break score;
+            }
+        };
         let elapsed = start.elapsed();
         let mut send = |depth, score, pv| {
             report(&Report {
