@@ -130,6 +130,26 @@ impl Position {
             | attacks::bishop(sq, occupied) & self.diagonal_sliders(color)
     }
 
+    /// All squares that pieces of `color` attack.
+    pub fn attacked_by(&self, color: Color) -> Bitboard {
+        let occupied = self.occupied();
+        let mut all = 0;
+        for kind in PieceType::ALL {
+            for sq in self.pieces(color, kind) {
+                all |= match kind {
+                    PieceType::Pawn => attacks::pawn(color, sq),
+                    PieceType::Knight => attacks::knight(sq),
+                    PieceType::Bishop => attacks::bishop(sq, occupied),
+                    PieceType::Rook => attacks::rook(sq, occupied),
+                    PieceType::Queen => attacks::queen(sq, occupied),
+                    PieceType::King => attacks::king(sq),
+                }
+                .0;
+            }
+        }
+        Bitboard(all)
+    }
+
     /// Enemy pieces giving check to the side to move.
     #[inline(always)]
     pub fn checkers(&self) -> Bitboard {

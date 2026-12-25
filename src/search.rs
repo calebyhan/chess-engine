@@ -4,6 +4,7 @@
 //! table's move first, then captures by victim and attacker. Each further
 //! addition is tested on its own.
 
+use crate::bitboard::Bitboard;
 use crate::exchange::exchange_below;
 use crate::game::Game;
 use crate::movegen::{MAX_MOVES, MoveList};
@@ -12,7 +13,7 @@ use crate::position::Undo;
 use crate::table::{Bound, Entry, Table};
 use crate::time::Budget;
 use crate::tune::*;
-use crate::types::{Color, Move, PieceType};
+use crate::types::{Color, Move, PieceType, Square};
 use std::cmp::Reverse;
 use std::fmt;
 use std::sync::LazyLock;
@@ -157,6 +158,7 @@ pub fn search(
         killers: [[None; 2]; MAX_PLY],
         memory: table.take_memory().unwrap_or_else(Memory::new),
         played: [None; MAX_PLY + 2],
+        attacked: [Bitboard(0); MAX_PLY + 1],
         evals: [None; MAX_PLY],
         excluded: [None; MAX_PLY + 1],
         passed_at: None,
@@ -254,8 +256,9 @@ type Replies = [[i16; PIECE_SQUARES]; PIECE_SQUARES];
 /// What a thread has learned about moves. The table keeps it for the next
 /// search of the same game.
 pub struct Memory {
-    /// How often each quiet move has caused a cutoff, by side, from and to.
-    history: Box<[[[i32; 64]; 64]; 2]>,
+    /// How often each quiet move has caused a cutoff, by side, from, whether
+    /// the opponent attacks that square, to, and whether it attacks that.
+    history: Box<[[[i32; 128]; 128]; 2]>,
     /// The same for a quiet move as an answer to the moves one and two plies
     /// before it. Each move is known by its piece and target square.
     replies: Box<[Replies; 2]>,
@@ -279,7 +282,7 @@ impl Memory {
             .try_into()
             .expect("two tables");
         Memory {
-            history: Box::new([[[0; 64]; 64]; 2]),
+            history: Box::new([[[0; 128]; 128]; 2]),
             replies,
             corrections: vec![[[0; CORRECTIONS]; 3]; 2]
                 .into_boxed_slice()
@@ -327,6 +330,8 @@ struct Searcher<'a> {
     memory: Memory,
     /// The piece and target square of the move made at each ply, if any.
     played: [Option<usize>; MAX_PLY + 2],
+    /// The squares that the opponent attacks at each ply.
+    attacked: [Bitboard; MAX_PLY + 1],
     /// The evaluation at each ply, or None in check.
     evals: [Option<i32>; MAX_PLY],
     /// The move left out at each ply while looking for an alternative to it.
@@ -549,12 +554,21 @@ impl Searcher<'_> {
             .filter_map(|(table, played)| Some((table, played?)))
     }
 
+    /// Where a move is kept in `history`.
+    #[inline(always)]
+    fn history_squares(&self, m: Move, ply: usize) -> (usize, usize) {
+        let index =
+            |sq: Square| sq.index() + 64 * (self.attacked[ply].0 >> sq.index() & 1) as usize;
+        (index(m.from()), index(m.to()))
+    }
+
     /// How well a quiet move has done before, here and as an answer.
     #[inline]
     fn quiet_history(&self, m: Move, ply: usize) -> i32 {
         let side = self.game.position().side_to_move().index();
         let own = self.piece_square(m);
-        self.memory.history[side][m.from().index()][m.to().index()]
+        let (from, to) = self.history_squares(m, ply);
+        self.memory.history[side][from][to]
             + self
                 .earlier_moves(ply)
                 .map(|(table, played)| i32::from(self.memory.replies[table][played][own]))
@@ -565,7 +579,8 @@ impl Searcher<'_> {
     /// The closer it already is, the less it moves.
     fn adjust_history(&mut self, m: Move, bonus: i32, ply: usize) {
         let side = self.game.position().side_to_move().index();
-        let h = &mut self.memory.history[side][m.from().index()][m.to().index()];
+        let (from, to) = self.history_squares(m, ply);
+        let h = &mut self.memory.history[side][from][to];
         *h += bonus - *h * bonus.abs() / HISTORY_LIMIT;
         let own = self.piece_square(m);
         for (table, played) in self.earlier_moves(ply) {
@@ -762,6 +777,7 @@ impl Searcher<'_> {
         if moves.is_empty() {
             return self.no_moves_score(ply);
         }
+        self.attacked[ply] = self.game.position().attacked_by(side.flip());
         // Checked after mate, which takes priority over the fifty-move rule.
         if ply > 0 && self.game.position().halfmove_clock() >= 100 {
             return 0;
