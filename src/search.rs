@@ -570,6 +570,19 @@ impl Searcher<'_> {
             ranks[i..=next].rotate_right(1);
             moves[i..=next].rotate_right(1);
             let m = moves[i];
+            // Moves that just lose material, by more at higher depth.
+            if selective
+                && depth <= 8
+                && best > -MATE_BOUND
+                && exchange(self.game.position(), m)
+                    < if is_forcing(m) {
+                        -100 * depth as i32
+                    } else {
+                        -30 * (depth * depth) as i32
+                    }
+            {
+                continue;
+            }
             self.played[ply] = Some(self.piece_square(m));
             if reduce && !is_forcing(m) {
                 quiet_rank = self.quiet_history(m, ply);
