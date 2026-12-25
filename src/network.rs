@@ -11,7 +11,7 @@
 use crate::position::{Position, capture_square, castling_rook};
 use crate::types::{Color, Move, PieceType, Square};
 
-const HIDDEN: usize = 1024;
+const HIDDEN: usize = 1536;
 const INPUTS: usize = 768;
 /// Sets of output weights, each for an equal range of piece counts.
 const OUTPUTS: usize = 8;
