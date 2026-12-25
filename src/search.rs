@@ -26,6 +26,8 @@ pub const MAX_DEPTH: u32 = 100;
 pub const STACK_BYTES: usize = 16 << 20;
 const INFINITY: i32 = 32_000;
 const HISTORY_LIMIT: i32 = 16_384;
+/// The score in centipawns from which only finding the mate matters.
+const DECIDED: i32 = 2_500;
 /// Being mated in n plies scores -(MATE - n).
 pub const MATE: i32 = 30_000;
 /// Scores at least this far from zero are mates.
@@ -654,10 +656,11 @@ impl Searcher<'_> {
         let pos = self.game.position();
         let side = pos.side_to_move();
         let in_check = !pos.checkers().is_empty();
-        // Everything below that cuts corners is for null windows only.
+        // Everything below that cuts corners is for null windows only, and stops
+        // when the game is decided, so as not to miss the mate.
         let selective = beta - alpha == 1
             && !in_check
-            && beta.abs() < MATE_BOUND
+            && beta.abs() < DECIDED
             && !self.limits.full_width
             && excluded.is_none();
 
