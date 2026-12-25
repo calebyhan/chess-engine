@@ -82,6 +82,9 @@ The second run, `20261225-063125-d81a70b712`, took 1.5 hours on 256 CPUs. It add
 look deeper after a move without alternative and when to look at captures only, and it
 raised the depths up to which some rules apply.
 
+The third run, `20261225-113604-f709befa61`, tuned the same numbers for the network of both
+rounds, again for 1.5 hours. Its values lost and were not kept.
+
 ### Not kept
 
 | Change | Games, wins / losses / draws, Elo |
@@ -119,6 +122,7 @@ raised the depths up to which some rules apply.
 | Look at quiet answers to a check only until one holds | 1,612, 141 / 195 / 1,276, -11.6 ± 7.2, rejected |
 | Return less than the evaluation when far ahead | 8,000, 916 / 864 / 6,220, +2.3 ± 3.4, undecided |
 | Look less deeply once a move beat expectations | 7,198, 850 / 861 / 5,487, -0.5 ± 3.7, rejected |
+| Settings tuned a third time | 2,146, 235 / 270 / 1,641, -5.7 ± 6.7, rejected |
 | Two small layers after 1,536 hidden values, round three data | 1,616, 222 / 268 / 1,126, -9.9 ± 8.8, rejected. Its error is 2% lower, but it searched 17% fewer positions per second |
 | The same on round four data alone, after a speedup | 808, 108 / 163 / 537, -23.7 ± 14.0, rejected. It also failed the test that a queen up scores more than 800 for both sides to move |
 | The same on rounds three and four | 7,848, 1,104 / 996 / 5,748, +4.8 ± 3.8, accepted, but not kept because it fails the same test |
