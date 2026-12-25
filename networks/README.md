@@ -49,7 +49,7 @@
   branches `not-kept/output-buckets` and `not-kept/king-buckets`
 - Error on `run-2`: 0.008069, 0.008109 and 0.008141. All three lost their matches.
 
-## r2-h512, in the engine, and r12-h512 (2026-12-24)
+## r2-h512 and r12-h512 (2026-12-24)
 
 - SHA-256:
   - `r2-h512`: `0FDAF28EA22DEF640C882C0CE26F40A63639397244AFA630FBF788BAAB900AD9`
@@ -64,3 +64,15 @@
 - Training: as `ll-h512`. `r2-h512` used tasks 1 to 49, 248,834,499 positions.
   `r12-h512` used those and all the data of `ll-h512`, 690,243,077 positions
 - Error on task 50: 0.009278 and 0.009625. For `ll-h512` it is 0.010345.
+
+## r3-h512, in the engine (2026-12-24)
+
+- SHA-256: `1F6DA1BAC6CB33C73F38079C3ED3B26590F6DDB0271002BC0BBC2EF3768A0AB5`
+- Shape: 512 hidden values
+- Data: Longleaf run `14336014`, 747,319,915 positions from 8,914,616 self-play games
+  - Played by the engine at `0531296` with the network `r2-h512`, bench 1044447
+  - Same settings as run `14311991`, but 2 hours for each task
+  - White won 2,682,956, Black won 2,681,523, drawn 3,550,137
+  - Task 50, 17,509,427 positions, was held out for measuring error
+- Training: as `r2-h512`, on tasks 1 to 49, 729,810,488 positions
+- Error on task 50: 0.009796. For `r2-h512` it is 0.010319.

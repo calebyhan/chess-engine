@@ -17,6 +17,7 @@ Matches: 2 s plus 20 ms per move, SPRT bounds [0, 10].
 | 256 hidden values instead of 128, same data | 690 games, 206 / 125 / 359, **+41 ± 18**, accepted | `tested/ll-256` |
 | 512 hidden values instead of 256, same data | 556 games, 156 / 83 / 317, **+46 ± 19**, accepted. Bench **1401542** | `7876351` |
 | Same network size, 512, trained on 249 million new positions played by the 512 engine | 344 games, 119 / 42 / 183, **+79 ± 24**, accepted. Bench **1044447** | `76af63a` |
+| Same network size, 512, trained on 730 million new positions played by the engine above | 4,000 games on Longleaf, 997 / 540 / 2,463, **+40 ± 7**, accepted. Bench **1271874** | `c778f69` |
 
 Three tests now depend less on the network, because larger ones saw a mate or a
 promotion a few plies later. The UCI promotion test uses a promotion that mates.
@@ -29,6 +30,13 @@ was 60, as the 512 network gives 64. In ten basic endings played out from both
 sides, the 512 network won the nine that the old one won.
 
 ### Rating against other engines
+
+After the third data round (`c778f69`), same settings as below: Weiss 2.0, 400 games,
+199 / 56 / 145, +130 ± 28, which implies **about 3450**. That is one opponent only, and
+the match before it gave +58 ± 26. The gain of about 72 here is more than the +40
+measured between the two versions, but within the error of the matches. No game failed
+or was lost on time. The PC ran about 30% slower than usual when checked right after
+the match, for both versions, with other programs open.
 
 After the second data round (`76af63a`), same settings as below: Weiss 2.0, 400 games,
 144 / 78 / 178, +58 ± 26, which implies **about 3375**. That is one opponent only.
@@ -64,6 +72,19 @@ its smaller network played faster. Task 50 was held out of training.
 `r2-h512` was kept. Against it, `r12-h512` scored -15 ± 12 (1,214 games, 222 / 275 /
 717, rejected). So older data from a weaker engine did not help, even though it nearly
 tripled the number of positions.
+
+### Third data round
+
+Longleaf run `14336014`: 50 tasks for two hours, 8,914,616 games and 747,319,915
+positions, played by the engine at `0531296`. Task 50 was held out of training.
+
+| Network, both 512 | Error on task 50 | Against the old network |
+|---|---|---|
+| `r2-h512`, second round only | 0.010319 | |
+| `r3-h512`, third round only | 0.009796 | +40 ± 7 |
+
+`r3-h512` was kept. A mix with older data was not tried, as that did not help in the
+second round.
 
 ### Matches on Longleaf
 
