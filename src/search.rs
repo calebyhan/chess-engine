@@ -157,6 +157,8 @@ pub fn search(
         played: [None; MAX_PLY + 2],
         passed_at: None,
     };
+    // How many iterations in a row have chosen the same move.
+    let mut unchanged = 0usize;
     for depth in 1..=limits.depth.unwrap_or(MAX_DEPTH).clamp(1, MAX_DEPTH) {
         s.lines[0].clear();
         s.selective_depth = 0;
@@ -213,11 +215,17 @@ pub fn search(
             break;
         }
         send(depth, score, &s.lines[0]);
-        result.best = s.lines[0].first().copied();
+        let best = s.lines[0].first().copied();
+        unchanged = if best == result.best { unchanged + 1 } else { 0 };
+        let fallen = depth > 1 && score < result.score - 25;
+        result.best = best;
         result.score = score;
         result.depth = depth;
         s.previous.clone_from(&s.lines[0]);
-        if limits.budget.soft.is_some_and(|soft| elapsed >= soft) {
+        // A choice that keeps changing or getting worse deserves more time.
+        let doubt = [1.8, 1.4, 1.15, 1.0, 0.9, 0.8][unchanged.min(5)]
+            * if fallen { 1.4 } else { 1.0 };
+        if limits.budget.soft.is_some_and(|soft| elapsed >= soft.mul_f64(doubt)) {
             break;
         }
     }
