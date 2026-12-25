@@ -563,6 +563,7 @@ impl Searcher<'_> {
         let reduce = depth >= 3 && !in_check && !self.limits.full_width;
         let mut best = -INFINITY;
         let mut best_move = None;
+        let mut quiet_rank = 0;
         for i in 0..moves.len() {
             // Most nodes need only the first few moves in order.
             let next = best_index(&ranks[..moves.len()], i);
@@ -570,6 +571,9 @@ impl Searcher<'_> {
             moves[i..=next].rotate_right(1);
             let m = moves[i];
             self.played[ply] = Some(self.piece_square(m));
+            if reduce && !is_forcing(m) {
+                quiet_rank = self.quiet_history(m, ply);
+            }
             let undo = self.make(m);
             if depth > 1 {
                 self.table.prefetch(self.game.position().hash());
@@ -596,7 +600,9 @@ impl Searcher<'_> {
                     if quiet_check {
                         0
                     } else {
-                        late_move_reduction(depth, i, beta - original_alpha > 1)
+                        // Moves that have done well before deserve more.
+                        let usual = late_move_reduction(depth, i, beta - original_alpha > 1);
+                        (usual as i32 - quiet_rank / 8_192).clamp(0, depth as i32 - 2) as u32
                     }
                 } else {
                     0
