@@ -65,6 +65,13 @@ its smaller network played faster. Task 50 was held out of training.
 717, rejected). So older data from a weaker engine did not help, even though it nearly
 tripled the number of positions.
 
+### Matches on Longleaf
+
+`scripts\longleaf-match.ps1` plays 4,000 games in about 8 minutes on 256 CPUs, where
+the PC takes about 65. As a check it replayed `76af63a` against `ebcfb75` at
+5 s + 0.05 s: 1,224 / 510 / 2,266, **+63 ± 7**. The PC had measured +79 ± 24, so they
+agree. No game failed. Added in `465a94b`.
+
 ### Not kept
 
 | Change | Games | Wins / losses / draws | Elo | Outcome | Branch |
