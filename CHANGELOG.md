@@ -97,6 +97,7 @@ raised the depths up to which some rules apply.
 | Two small layers after 1,536 hidden values, round three data | 1,616, 222 / 268 / 1,126, -9.9 ± 8.8, rejected. Its error is 2% lower, but it searched 17% fewer positions per second |
 | The same on round four data alone, after a speedup | 808, 108 / 163 / 537, -23.7 ± 14.0, rejected. It also failed the test that a queen up scores more than 800 for both sides to move |
 | The same on rounds three and four | 7,848, 1,104 / 996 / 5,748, +4.8 ± 3.8, accepted, but not kept because it fails the same test |
+| The same with 1,024 hidden values, against `cb654e2` | 3,200, 390 / 423 / 2,387, -3.6 ± 5.8, rejected, and it fails the same test |
 
 Accepted, but replaced by a network that combines them before being merged: 1,024 hidden
 values for 120 superbatches instead of 40 (3,202 games, 530 / 445 / 2,227, +9.2 ± 6.4) and
