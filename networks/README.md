@@ -124,7 +124,7 @@ Run `14385268` on Longleaf has 199,641,855 positions, 32 tasks of 8 threads for 
 played by the engine at `4328ddd` with the network `r3-h1536-o8-200`, bench 498435, 5,000
 nodes per move. Task 32 is held out.
 
-## r345-h1536-o8-200, in the engine (2026-12-25)
+## r345-h1536-o8-200 (2026-12-25)
 
 - SHA-256: `df63ece99b7997527aedf9f7b4a555b094da40ec936b82c232f74f3a992b27b0`
 - Shape: 1,536 hidden values, 8 output buckets, as `r34-h1536-o8-200`
@@ -136,3 +136,10 @@ nodes per move. Task 32 is held out.
 Run `14399703` on Longleaf has 329,418,292 positions from 3,320,942 games, 32 tasks of 8
 threads for 3 hours, played by the engine at `1de2c1b` with the network
 `r345-h1536-o8-200`, bench 1029538, 5,000 nodes per move. Task 32 is held out.
+
+## r3456-h1536-o8-200, in the engine (2026-12-25)
+
+- SHA-256: `230f743a90422ffa7a9ecff3654231bdddb3a3b5eb1c0afe4e01a7eada8d7750`
+- Shape: 1,536 hidden values, 8 output buckets, as `r345-h1536-o8-200`
+- Data: that of `r345-h1536-o8-200` and tasks 1 to 31 of run `14399703`, shuffled together
+- Training: on Longleaf, 200 superbatches, otherwise as `r345-h1536-o8-200`

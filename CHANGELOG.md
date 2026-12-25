@@ -40,6 +40,7 @@ engines scored -0.2 ± 5.4 over 4,000 games.
 | Same network shape, trained on 1.16 billion positions of rounds three and four | 2,394, 355 / 283 / 1,756, +10.5 ± 6.8 | `e75b7a8` |
 | Cut no corners once the score is beyond 2,500, together with the network above | 3,696, 519 / 442 / 2,735, +7.2 ± 5.5 against the version before both | `cb654e2` |
 | Same network shape, trained on 1.35 billion positions of rounds three to five | 8,000, 1,061 / 948 / 5,991, +4.9 ± 3.6 | `5c59196` |
+| Same network shape, trained on 1.67 billion positions of rounds three to six | 4,498, 583 / 503 / 3,412, +6.2 ± 4.8, LLR 3.04. The 162 games that ended while the match was being stopped bring it to +5.9 ± 4.7, LLR 2.93, just under the limit of 2.94 | `64a94b1` |
 
 `4b09db8` still carried the old network by mistake. `8c4543e` puts in the one that was matched.
 The first tuned settings were played against the latter.
