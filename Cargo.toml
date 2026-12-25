@@ -5,6 +5,14 @@ edition = "2024"
 publish = false
 default-run = "chess-engine"
 
+[features]
+# Lets every thread have its own search settings, for the tuner.
+tune = []
+
+[[bin]]
+name = "tune"
+required-features = ["tune"]
+
 [dependencies]
 
 [profile.release]

@@ -11,6 +11,7 @@ use crate::network::Evaluator;
 use crate::position::Undo;
 use crate::table::{Bound, Entry, Table};
 use crate::time::Budget;
+use crate::tune::*;
 use crate::types::{Color, Move, PieceType};
 use std::cmp::Reverse;
 use std::fmt;
@@ -155,6 +156,7 @@ pub fn search(
         killers: [[None; 2]; MAX_PLY],
         memory: table.take_memory().unwrap_or_else(Memory::new),
         played: [None; MAX_PLY + 2],
+        evals: [None; MAX_PLY],
         passed_at: None,
     };
     // How many iterations in a row have chosen the same move.
@@ -163,7 +165,7 @@ pub fn search(
         s.lines[0].clear();
         s.selective_depth = 0;
         // The score rarely changes much, and a narrow window searches faster.
-        let mut margin = 20;
+        let mut margin = window();
         let (mut alpha, mut beta) = (-INFINITY, INFINITY);
         if depth >= 5 && result.score.abs() < MATE_BOUND && !limits.full_width {
             alpha = result.score - margin;
@@ -216,16 +218,24 @@ pub fn search(
         }
         send(depth, score, &s.lines[0]);
         let best = s.lines[0].first().copied();
-        unchanged = if best == result.best { unchanged + 1 } else { 0 };
+        unchanged = if best == result.best {
+            unchanged + 1
+        } else {
+            0
+        };
         let fallen = depth > 1 && score < result.score - 25;
         result.best = best;
         result.score = score;
         result.depth = depth;
         s.previous.clone_from(&s.lines[0]);
         // A choice that keeps changing or getting worse deserves more time.
-        let doubt = [1.8, 1.4, 1.15, 1.0, 0.9, 0.8][unchanged.min(5)]
-            * if fallen { 1.4 } else { 1.0 };
-        if limits.budget.soft.is_some_and(|soft| elapsed >= soft.mul_f64(doubt)) {
+        let doubt =
+            [1.8, 1.4, 1.15, 1.0, 0.9, 0.8][unchanged.min(5)] * if fallen { 1.4 } else { 1.0 };
+        if limits
+            .budget
+            .soft
+            .is_some_and(|soft| elapsed >= soft.mul_f64(doubt))
+        {
             break;
         }
     }
@@ -312,24 +322,20 @@ struct Searcher<'a> {
     memory: Memory,
     /// The piece and target square of the move made at each ply, if any.
     played: [Option<usize>; MAX_PLY + 2],
+    /// The evaluation at each ply, or None in check.
+    evals: [Option<i32>; MAX_PLY],
     /// The ply reached by passing the turn, where passing again is pointless.
     passed_at: Option<usize>,
 }
 
-/// How many plies to take off the first search of the quiet move at `index`.
-/// Grows slowly with depth and with how late the move comes. Never reaches the
-/// whole depth.
-fn late_move_reduction(depth: u32, index: usize, wide_window: bool) -> u32 {
-    static TABLE: LazyLock<[[u8; 64]; 64]> = LazyLock::new(|| {
-        std::array::from_fn(|depth| {
-            std::array::from_fn(|index| {
-                let product = (depth.max(1) as f64).ln() * (index.max(1) as f64).ln();
-                (0.75 + product / 2.25) as u8
-            })
-        })
-    });
-    let table = u32::from(TABLE[depth.min(63) as usize][index.min(63)]);
-    table.saturating_sub(u32::from(wide_window)).min(depth - 2)
+/// How much to take off the first search of the quiet move at `index`, in 1024ths
+/// of a ply. Grows slowly with depth and with how late the move comes.
+fn late_move_reduction(depth: u32, index: usize, wide_window: bool) -> i32 {
+    /// Natural logarithms, times 128.
+    static LN: LazyLock<[i32; 64]> =
+        LazyLock::new(|| std::array::from_fn(|n| ((n.max(1) as f64).ln() * 128.0) as i32));
+    let product = LN[depth.min(63) as usize] * LN[index.min(63)] / 128;
+    reduce_base() + product * reduce_growth() / 128 - i32::from(wide_window) * reduce_wide()
 }
 
 /// The first of the highest ranks from `start` on.
@@ -389,7 +395,7 @@ impl Searcher<'_> {
         let line = self
             .last_two_moves(ply)
             .map_or(0, |(a, b)| i32::from(self.memory.line_corrections[a][b]));
-        eval + (sum + line) / (2 * CORRECTION_UNIT)
+        eval + (sum + line) * correction_weight() / (128 * CORRECTION_UNIT)
     }
 
     #[inline(always)]
@@ -441,7 +447,7 @@ impl Searcher<'_> {
     fn adjust_corrections(&mut self, score: i32, eval: i32, depth: u32, ply: usize) {
         let side = self.game.position().side_to_move().index();
         let keys = self.correction_keys();
-        let bonus = ((score - eval) * CORRECTION_UNIT * depth as i32 / 8)
+        let bonus = ((score - eval) * CORRECTION_UNIT * depth as i32 * correction_rate() / 1024)
             .clamp(-CORRECTION_LIMIT / 4, CORRECTION_LIMIT / 4);
         for (key, table) in keys.into_iter().zip(&mut self.memory.corrections[side]) {
             let c = i32::from(table[key]);
@@ -564,10 +570,11 @@ impl Searcher<'_> {
     /// Learns from a quiet move that refuted the opponent's last move, and from
     /// the quiet moves in `failed` that were tried first and did not.
     fn reward_quiet(&mut self, m: Move, failed: &[Move], depth: u32, ply: usize) {
-        let bonus = (depth * depth * 16).min(2_000) as i32;
-        self.adjust_history(m, bonus, ply);
+        let square = (depth * depth) as i32;
+        self.adjust_history(m, (square * reward()).min(reward_limit()), ply);
+        let penalty = (square * penalty()).min(penalty_limit());
         for &f in failed.iter().filter(|&&f| !is_forcing(f)) {
-            self.adjust_history(f, -bonus, ply);
+            self.adjust_history(f, -penalty, ply);
         }
         if self.killers[ply][0] != Some(m) {
             self.killers[ply][1] = self.killers[ply][0];
@@ -644,10 +651,23 @@ impl Searcher<'_> {
             }
         }
 
+        // Whether things have got better since our last move. If so, be readier
+        // to believe a high score.
+        self.evals[ply] = if in_check {
+            None
+        } else {
+            Some(self.evaluate(ply))
+        };
+        let improving = match self.evals[ply] {
+            Some(now) if ply >= 2 => self.evals[ply - 2].is_some_and(|before| now > before),
+            _ => false,
+        };
+
         // So far ahead that the opponent is unlikely to catch up in the few
         // plies left.
         if selective && depth <= 6 {
-            if guess - 80 * depth as i32 >= beta {
+            let margin = far_ahead() * depth as i32 - i32::from(improving) * ahead_improving();
+            if guess - margin >= beta {
                 return guess;
             }
         }
@@ -660,7 +680,9 @@ impl Searcher<'_> {
             && self.game.position().has_pieces(side)
             && guess >= beta
         {
-            let reduced = depth.saturating_sub(4 + depth / 4);
+            let ahead = (guess - beta).max(0) * null_move_ahead();
+            let take = null_move_base() + depth as i32 * null_move_depth() + ahead;
+            let reduced = depth.saturating_sub((take / 1024) as u32);
             self.played[ply] = None;
             let undo = self.game.make_null();
             self.passed_at = Some(ply + 1);
@@ -699,7 +721,7 @@ impl Searcher<'_> {
         let original_alpha = alpha;
         // So far behind that a quiet move is unlikely to catch up.
         let hope = if selective && depth <= 4 {
-            guess + 100 + 100 * depth as i32
+            guess + hopeless_base() + hopeless_depth() * depth as i32
         } else {
             INFINITY
         };
@@ -714,15 +736,24 @@ impl Searcher<'_> {
             ranks[i..=next].rotate_right(1);
             moves[i..=next].rotate_right(1);
             let m = moves[i];
+            // Quiet moves that have kept failing, and at low depth those that
+            // come after many others.
+            if selective && depth <= 6 && best > -MATE_BOUND && !is_forcing(m) {
+                let depth = depth as i32;
+                let failing = self.quiet_history(m, ply) < -hopeless_history() * depth;
+                if failing || i as i32 * 16 >= late_base() + late_growth() * depth * depth {
+                    continue;
+                }
+            }
             // Moves that just lose material, by more at higher depth.
             if selective
                 && depth <= 8
                 && best > -MATE_BOUND
                 && exchange(self.game.position(), m)
                     < if is_forcing(m) {
-                        -100 * depth as i32
+                        -losing_capture() * depth as i32
                     } else {
-                        -30 * (depth * depth) as i32
+                        -losing_quiet() * (depth * depth) as i32
                     }
             {
                 continue;
@@ -759,9 +790,11 @@ impl Searcher<'_> {
                     } else {
                         // Moves that have done well before deserve more.
                         // If the first moves did not refute, probably none will.
-                        let usual = late_move_reduction(depth, i, beta - original_alpha > 1)
-                            + u32::from(refute);
-                        (usual as i32 - quiet_rank / 8_192).clamp(0, depth as i32 - 2) as u32
+                        let take = late_move_reduction(depth, i, beta - original_alpha > 1)
+                            + i32::from(refute) * reduce_refute()
+                            - quiet_rank * reduce_history() / 1024
+                            + i32::from(!improving) * reduce_falling();
+                        (take / 1024).clamp(0, depth as i32 - 2) as u32
                     }
                 } else {
                     0

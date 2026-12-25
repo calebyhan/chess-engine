@@ -14,6 +14,7 @@ pub mod position;
 pub mod search;
 pub mod table;
 pub mod time;
+pub mod tune;
 pub mod types;
 pub mod uci;
 pub mod zobrist;
