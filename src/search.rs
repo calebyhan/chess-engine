@@ -150,6 +150,7 @@ pub fn search(
         aborted: false,
         nodes: 0,
         selective_depth: 0,
+        iteration: 0,
         lines: vec![Vec::new(); MAX_PLY + 2],
         root_score: 0,
         previous: Vec::new(),
@@ -157,6 +158,7 @@ pub fn search(
         memory: table.take_memory().unwrap_or_else(Memory::new),
         played: [None; MAX_PLY + 2],
         evals: [None; MAX_PLY],
+        excluded: [None; MAX_PLY + 1],
         passed_at: None,
     };
     // How many iterations in a row have chosen the same move.
@@ -164,6 +166,7 @@ pub fn search(
     for depth in 1..=limits.depth.unwrap_or(MAX_DEPTH).clamp(1, MAX_DEPTH) {
         s.lines[0].clear();
         s.selective_depth = 0;
+        s.iteration = depth;
         // The score rarely changes much, and a narrow window searches faster.
         let mut margin = window();
         let (mut alpha, mut beta) = (-INFINITY, INFINITY);
@@ -311,6 +314,8 @@ struct Searcher<'a> {
     aborted: bool,
     nodes: u64,
     selective_depth: usize,
+    /// Depth at the root.
+    iteration: u32,
     /// Best line found from each ply onwards.
     lines: Vec<Vec<Move>>,
     /// Score of `lines[0]`, which an unfinished iteration may have changed.
@@ -324,6 +329,8 @@ struct Searcher<'a> {
     played: [Option<usize>; MAX_PLY + 2],
     /// The evaluation at each ply, or None in check.
     evals: [Option<i32>; MAX_PLY],
+    /// The move left out at each ply while looking for an alternative to it.
+    excluded: [Option<Move>; MAX_PLY + 1],
     /// The ply reached by passing the turn, where passing again is pointless.
     passed_at: Option<usize>,
 }
@@ -603,8 +610,10 @@ impl Searcher<'_> {
         let entry = self.table.get(hash, ply);
         // Stored scores know nothing of the fifty-move rule, so distrust them
         // when it is near.
+        let excluded = self.excluded[ply];
         if let Some(e) = entry
             && ply > 0
+            && excluded.is_none()
             && e.depth >= depth
             && self.game.position().halfmove_clock() < 90
         {
@@ -631,8 +640,11 @@ impl Searcher<'_> {
         let side = pos.side_to_move();
         let in_check = !pos.checkers().is_empty();
         // Everything below that cuts corners is for null windows only.
-        let selective =
-            beta - alpha == 1 && !in_check && beta.abs() < MATE_BOUND && !self.limits.full_width;
+        let selective = beta - alpha == 1
+            && !in_check
+            && beta.abs() < MATE_BOUND
+            && !self.limits.full_width
+            && excluded.is_none();
 
         // What an earlier search found here is a better guess than the
         // evaluation.
@@ -698,6 +710,40 @@ impl Searcher<'_> {
             }
         }
 
+        // If every alternative to the table's move is clearly worse, that move
+        // decides the position, so look one ply further after it.
+        let mut only_move = None;
+        let mut less = None;
+        if let Some(e) = entry
+            && let Some(m) = e.best
+            && excluded.is_none()
+            && ply > 0
+            && ply < 2 * self.iteration as usize
+            && depth >= 7
+            && e.depth + 3 >= depth
+            && e.bound != Bound::Upper
+            && e.score.abs() < MATE_BOUND
+            && !self.limits.full_width
+        {
+            let target = e.score - depth as i32;
+            self.excluded[ply] = Some(m);
+            let score = self.negamax(target - 1, target, (depth - 1) / 2, ply, refute);
+            self.excluded[ply] = None;
+            self.lines[ply].clear();
+            if self.aborted {
+                return 0;
+            }
+            if score < target {
+                only_move = Some(m);
+            } else if target >= beta {
+                // Several moves are good enough.
+                return target;
+            } else if e.score >= beta {
+                // Others may do as well, so this one needs less care.
+                less = Some(m);
+            }
+        }
+
         let mut moves = self.game.position().legal_moves();
         if moves.is_empty() {
             return self.no_moves_score(ply);
@@ -746,6 +792,11 @@ impl Searcher<'_> {
                     continue;
                 }
             }
+            if Some(m) == excluded {
+                continue;
+            }
+            let next_depth =
+                depth - 1 + u32::from(Some(m) == only_move) - 2 * u32::from(Some(m) == less);
             // Moves that just lose material, by more at higher depth.
             if selective
                 && depth <= 8
@@ -811,7 +862,7 @@ impl Searcher<'_> {
             }
             if i == 0 || (score > alpha && score < beta && !self.aborted) {
                 let next = beta - original_alpha == 1 && !refute;
-                score = -self.negamax(-beta, -alpha, depth - 1, ply + 1, next);
+                score = -self.negamax(-beta, -alpha, next_depth, ply + 1, next);
             }
             self.unmake(m, undo);
             if self.aborted {
@@ -834,6 +885,10 @@ impl Searcher<'_> {
                     }
                 }
             }
+        }
+        if excluded.is_some() {
+            // No other move is as bad as can be.
+            return best.max(-MATE_BOUND);
         }
         let bound = if best >= beta {
             Bound::Lower
