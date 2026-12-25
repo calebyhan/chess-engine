@@ -2,6 +2,78 @@
 
 Newest first. Each entry gives the change, its test result and the commit.
 
+## Phase 8: stronger search, larger networks, tuning (2026-12-25)
+
+All matches on Longleaf: 5 s plus 50 ms per move, one thread, the default hash size,
+SPRT bounds [0, 10] on the normalised scale. A change is kept only when accepted.
+Each was played against the version it started from, which is often not the one right
+before it in this list, so the gains cannot simply be added up. A match ends at 4,000
+or 8,000 games if nothing is decided, and then the change is not kept. Two identical
+engines scored -0.2 ± 5.4 over 4,000 games.
+
+### Kept
+
+| Change | Games, wins / losses / draws, Elo | Commit |
+|---|---|---|
+| Pick moves in order as needed instead of sorting them all | Same bench, about 10% faster | `1aecdd2` |
+| Search less deeply where the table has no move | 1,588, 318 / 208 / 1,062, +24.1 ± 9.4 | `aa48b2a` |
+| Order quiet moves by the moves they answer, and keep what was learned between searches | 3,190, 564 / 455 / 2,171, +11.9 ± 6.4. The first half alone was rejected, see below | `69e4026`, `c41de3a` |
+| Search a narrow window around the last score | 1,046, 166 / 99 / 781, +22.3 ± 10.5 | `529f95c` |
+| Reduce less for moves with a good history | 2,396, 424 / 281 / 1,691, +20.8 ± 7.3 | `f32ef14` |
+| Skip moves that lose material at low depth | 2,396, 402 / 311 / 1,683, +13.2 ± 7.2 | `ded34ac` |
+| Correct the evaluation by past search results | 900, 209 / 89 / 602, +46.6 ± 12.4 | `15bb075` |
+| Network with 1,024 hidden values, round three data | 2,246, 388 / 306 / 1,552, +12.7 ± 7.9 | `5e6626f` |
+| Remember recent evaluations | Same bench, about 12% faster | `ca996e5` |
+| Reduce more where a refutation was expected | 4,780, 721 / 624 / 3,435, +7.1 ± 5.0 | `2320b2c` |
+| Use the table's score as a better evaluation | 4,900, 793 / 599 / 3,508, +13.8 ± 4.9 | `7f593b3` |
+| Correct the evaluation by the last two moves too | 8,000, 1,159 / 1,035 / 5,806, +5.4 ± 3.8 | `ec59581` |
+| Think longer when the choice is in doubt | 3,996, 555 / 470 / 2,971, +7.4 ± 5.3. Second match: the first, on an older version, gave +6.9 ± 5.4 and stopped just short of a decision | `42e1cc2` |
+| Output weights that depend on the number of pieces | 4,804, 768 / 669 / 3,367, +7.2 ± 5.2 | `4b09db8` |
+| Tuned search settings, see below | 7,200, 1,239 / 688 / 5,273, +26.6 ± 4.0 | `231e646` |
+| Network with 1,536 hidden values, 200 superbatches | 1,610, 259 / 187 / 1,164, +15.5 ± 8.6 | `31f378e` |
+| Pick moves by swapping | Same bench, about 2% faster | `95192ec` |
+| Skip working out exchanges that cannot lose enough | Same bench, about 2% faster | `646ce0e` |
+| Look deeper after a move that has no alternative, less deeply otherwise | 3,214, 426 / 349 / 2,439, +8.3 ± 5.6. Third version of this idea | `30bb09e` |
+| Look only at captures when far behind | 4,506, 605 / 512 / 3,389, +7.2 ± 4.8 | `dbe0613` |
+
+`4b09db8` still carried the old network by mistake. `8c4543e` puts in the one that was matched.
+The tuned settings were played against the latter.
+
+### Tuning
+
+`src\bin\tune.rs` finds the settings in `src\tune.rs` by self-play (SPSA), started with
+`scripts\longleaf-tune.ps1`. The first run, `20261225-040648-a866bf0346`, played about
+75,000 pairs of games in 1 hour on 256 CPUs at 40,000 nodes per move. It covered 25
+settings, including three ideas that had not been decided on their own: skipping quiet
+moves after many others, skipping those with a bad history, and using whether the
+evaluation is rising.
+
+### Not kept
+
+| Change | Games, wins / losses / draws, Elo |
+|---|---|
+| Losing captures last | 4,000, 598 / 628 / 2,774, -2.6 ± 5.7, rejected |
+| Table in quiescence, first try | 4,000, 600 / 627 / 2,773, -2.3 ± 5.8, rejected |
+| The same, second try | 1,588, 202 / 269 / 1,117, -14.7 ± 8.8, rejected |
+| The same, on four-slot table | 2,390, 305 / 347 / 1,738, -6.1 ± 7.0, rejected |
+| Four slots for each place in the table | 5,594, 642 / 653 / 4,299, -0.7 ± 4.2, rejected |
+| Skip late moves, counting all moves | 1,596, 145 / 476 / 975, -73.1 ± 10.3, rejected |
+| Skip late moves, counting quiet ones | 1,616, 203 / 316 / 1,097, -24.3 ± 9.3, rejected |
+| Skip late moves, more careful | 4,000, 626 / 608 / 2,766, +1.6 ± 5.8, undecided. Now in the tuned settings |
+| Skip quiet moves with a bad history | 4,000, 593 / 527 / 2,880, +5.7 ± 5.5, undecided. Now in the tuned settings |
+| Use whether the evaluation is rising | 4,000, 604 / 685 / 2,711, -7.0 ± 6.0, rejected. Now in the tuned settings |
+| Order by the moves answered, without keeping it between searches | 2,398, 334 / 401 / 1,663, -9.7 ± 7.3, rejected |
+| Look deeper after a move without alternative, first version | 4,000, 609 / 632 / 2,759, -2.0 ± 5.8, undecided |
+| Order captures by what they have achieved | 8,000, 1,122 / 1,102 / 5,776, +0.9 ± 3.9, undecided |
+| Skip captures in quiescence that cannot win enough | 8,000, 1,152 / 1,102 / 5,746, +2.2 ± 3.8, undecided |
+| Reduce captures that lose material | 8,000, 932 / 908 / 6,160, +1.0 ± 3.6, undecided |
+| 1,024 hidden values with 4 king buckets | 2,364, 354 / 428 / 1,582, -10.9 ± 7.7, rejected |
+| 2,048 hidden values, 8 output buckets, 200 superbatches, against 1,536 | 814, 84 / 131 / 599, -20.1 ± 11.6, rejected. Too slow for what it adds |
+
+Accepted, but replaced by a network that combines them before being merged: 1,024 hidden
+values for 120 superbatches instead of 40 (3,202 games, 530 / 445 / 2,227, +9.2 ± 6.4) and
+1,536 for 60 (4,012 games, 644 / 558 / 2,810, +7.4 ± 5.6).
+
 ## Phase 7: play on Lichess (2026-12-25)
 
 The engine connects through lichess-bot 2026.12.22.1 (`3049dc9`, AGPL 3.0, used

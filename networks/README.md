@@ -76,3 +76,18 @@
   - Task 50, 17,509,427 positions, was held out for measuring error
 - Training: as `r2-h512`, on tasks 1 to 49, 729,810,488 positions
 - Error on task 50: 0.009796. For `r2-h512` it is 0.010319.
+
+Trained later than `r3-h512` on the same data, tasks 1 to 49 of run `14336014`
+(2026-12-25). All use the settings of `r2-h512` except as given. "8 output buckets"
+means one set of output weights for each range of the number of pieces.
+
+| Name | Hidden values | Superbatches | Trained on | SHA-256 | In the engine |
+|---|---|---|---|---|---|
+| `r3-h1024` | 1,024 | 40 | PC | `9dcbe63b85076f1ddde15258adb6dcc89977865f29e5fc0ba6ca3be833160ca7` | From `5e6626f` |
+| `r3-h1024-o8` | 1,024, 8 output buckets | 60 | Longleaf | `4f555075ddc4412df5e171f8942d1b36e25dd27eaab5a879d5e972b7883d77c1` | From `8c4543e` |
+| `r3-h1536-o8-200` | 1,536, 8 output buckets | 200 | Longleaf | `5bf48014140dce134823b9a024eb61e98c8a3bb355fb3638747d66b54d4c2354` | From `31f378e` |
+| `r3-h1024-120` | 1,024 | 120 | Longleaf | `af9fbfddb96b5705f01271188cf82c3f5df8f01989ff4e9aa7291476dd50c2e3` | No, replaced before use |
+| `r3-h1536` | 1,536 | 60 | Longleaf | `eac295b4573a3d42b2fbcfe87a2c7651ccf215ac7f6428ef32665e35b2144643` | No, replaced before use |
+| `r3-h512-o8` | 512, 8 output buckets | 40 | PC | `6c55573ad9668e66f218fe5b9adc1dadfaa14711eb8d19edd3774e9df4246a51` | No, not matched |
+| `r3-h1024-k4` | 1,024, 4 king buckets | 60 | Longleaf | `c982c49b3bd451dd8f10073e14dd7ac6ab3a7e81623b1fb280f3bc4c0089235f` | No, lost its match |
+| `r3-h2048-o8-200` | 2,048, 8 output buckets | 200 | Longleaf | `db6da4edf6843723982ecbcbae3e44db8b19e66642501d22b926f56162b84abc` | No, lost its match |

@@ -47,7 +47,13 @@ the results. Everything lands in `chess-match`, next to the data folder.
 Each share takes 8 cores and plays 8 games at once at 5 s + 0.05 s. Every share
 first checks that both engines give the same bench as on the PC. The engines are
 built without a profile, so speed changes that come from the profile do not show.
-Keep rating matches against other engines on the PC, to compare with earlier ones.
+Two scripts add to this:
+
+- `rating.sbatch` plays against another engine that was built there. Its result is not
+  quite comparable to rating matches on the PC, because the machines differ.
+- `scripts\longleaf-tune.ps1 -Hours 1` tunes the settings in `src\tune.rs` on 256 CPUs,
+  and `-Show RUN` prints the latest values. Copy them into `src\tune.rs` on a branch
+  and match it before keeping them.
 
 It needs two things that are not in this repository:
 
@@ -61,9 +67,9 @@ It needs two things that are not in this repository:
 A GPU there trains five to seven times as fast as the PC's RTX 3060, and the data
 need not be downloaded. Work in a folder `chess-train` next to the data folder:
 
-- `trainers/main/` holds the `trainer` folder of this repository, and
-  `trainers/output-buckets/` and `trainers/king-buckets/` those of the branches
-  under `not-kept/` with these names.
+- `trainers/output-buckets/` holds the `trainer` folder of this repository. The others,
+  `trainers/main/` with one output bucket and `trainers/king-buckets/`, hold that of
+  commit `c778f69` and of the branch `not-kept/king-buckets`.
 - `sbatch train-build.sbatch` downloads Rust and bullet into the folder and builds
   the trainers in `bin/`. It needs a CPU only.
 - `sbatch --export=ALL,RUN=run-JOB,NAME=r3,TASKS="001 002" shuffle.sbatch` joins and
