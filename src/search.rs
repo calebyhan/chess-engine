@@ -168,15 +168,23 @@ pub fn search(
             beta = result.score + margin;
         }
         let score = loop {
-            let score = s.negamax(alpha, beta, depth, 0);
+            let score = s.negamax(alpha, beta, depth, 0, false);
             if s.aborted {
                 break score;
             }
             margin *= 2;
             if score <= alpha {
-                alpha = if margin > 500 { -INFINITY } else { score - margin };
+                alpha = if margin > 500 {
+                    -INFINITY
+                } else {
+                    score - margin
+                };
             } else if score >= beta {
-                beta = if margin > 500 { INFINITY } else { score + margin };
+                beta = if margin > 500 {
+                    INFINITY
+                } else {
+                    score + margin
+                };
             } else {
                 break score;
             }
@@ -538,7 +546,8 @@ impl Searcher<'_> {
     }
 
     /// Best score for the side to move. Meaningless once `aborted` is set.
-    fn negamax(&mut self, mut alpha: i32, beta: i32, depth: u32, ply: usize) -> i32 {
+    /// `refute` tells that some move here is expected to reach `beta`.
+    fn negamax(&mut self, mut alpha: i32, beta: i32, depth: u32, ply: usize, refute: bool) -> i32 {
         self.lines[ply].clear();
         if ply > 0 && self.game.is_search_repetition(ply) {
             return 0;
@@ -574,14 +583,12 @@ impl Searcher<'_> {
 
         // Without a move to try first the search is slow, and the position has
         // not mattered so far. Next time there will be one.
-        let depth = if depth >= 4
-            && !self.limits.full_width
-            && entry.is_none_or(|e| e.best.is_none())
-        {
-            depth - 1
-        } else {
-            depth
-        };
+        let depth =
+            if depth >= 4 && !self.limits.full_width && entry.is_none_or(|e| e.best.is_none()) {
+                depth - 1
+            } else {
+                depth
+            };
 
         let pos = self.game.position();
         let side = pos.side_to_move();
@@ -611,7 +618,7 @@ impl Searcher<'_> {
             self.played[ply] = None;
             let undo = self.game.make_null();
             self.passed_at = Some(ply + 1);
-            let score = -self.negamax(-beta, -beta + 1, reduced, ply + 1);
+            let score = -self.negamax(-beta, -beta + 1, reduced, ply + 1, !refute);
             self.passed_at = None;
             self.game.unmake_null(undo);
             if self.aborted {
@@ -705,19 +712,23 @@ impl Searcher<'_> {
                         0
                     } else {
                         // Moves that have done well before deserve more.
-                        let usual = late_move_reduction(depth, i, beta - original_alpha > 1);
+                        // If the first moves did not refute, probably none will.
+                        let usual = late_move_reduction(depth, i, beta - original_alpha > 1)
+                            + u32::from(refute);
                         (usual as i32 - quiet_rank / 8_192).clamp(0, depth as i32 - 2) as u32
                     }
                 } else {
                     0
                 };
-                score = -self.negamax(-alpha - 1, -alpha, depth - 1 - reduction, ply + 1);
+                let null = -alpha - 1;
+                score = -self.negamax(null, -alpha, depth - 1 - reduction, ply + 1, true);
                 if reduction > 0 && score > alpha && !self.aborted {
-                    score = -self.negamax(-alpha - 1, -alpha, depth - 1, ply + 1);
+                    score = -self.negamax(null, -alpha, depth - 1, ply + 1, !refute);
                 }
             }
             if i == 0 || (score > alpha && score < beta && !self.aborted) {
-                score = -self.negamax(-beta, -alpha, depth - 1, ply + 1);
+                let next = beta - original_alpha == 1 && !refute;
+                score = -self.negamax(-beta, -alpha, depth - 1, ply + 1, next);
             }
             self.unmake(m, undo);
             if self.aborted {
