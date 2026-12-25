@@ -58,7 +58,7 @@ parameters! {
     null_move_ahead = 2 in 0..10;
     /// Skip quiet moves when this far behind, plus some for each ply left.
     hopeless_base = 37 in 0..300;
-    hopeless_depth = 36 in 30..250;
+    hopeless_depth = 36 in 5..250;
     /// Skip quiet moves with a history this bad for each ply left.
     hopeless_history = 2076 in 400..5000;
     /// Skip quiet moves after this many moves, in sixteenths: always, and for each
@@ -70,13 +70,17 @@ parameters! {
     reduce_falling = 223 in 0..1400;
     /// Skip moves that lose this much, times the depth or its square.
     losing_capture = 84 in 30..250;
-    losing_quiet = 13 in 8..80;
+    losing_quiet = 13 in 2..80;
     /// Plies to take off late moves, in 1024ths.
     reduce_base = 922 in 0..2048;
     reduce_growth = 624 in 200..900;
     reduce_wide = 947 in 0..2048;
     reduce_refute = 1131 in 0..2500;
     reduce_history = 174 in 20..350;
+    /// How much worse all others must be to look deeper after a move, in 64ths
+    /// for each ply left, and how much more to look deeper still.
+    singular_margin = 64 in 16..192;
+    singular_twice = 20 in 2..100;
     /// History for each squared ply, up to a limit.
     reward = 40 in 4..64;
     reward_limit = 2570 in 500..6000;

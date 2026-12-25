@@ -677,7 +677,7 @@ impl Searcher<'_> {
 
         // So far ahead that the opponent is unlikely to catch up in the few
         // plies left.
-        if selective && depth <= 6 {
+        if selective && depth <= 9 {
             let margin = far_ahead() * depth as i32 - i32::from(improving) * ahead_improving();
             if guess - margin >= beta {
                 return guess;
@@ -721,6 +721,7 @@ impl Searcher<'_> {
         // If every alternative to the table's move is clearly worse, that move
         // decides the position, so look one ply further after it.
         let mut only_move = None;
+        let mut more = 0;
         let mut less = None;
         if let Some(e) = entry
             && let Some(m) = e.best
@@ -733,7 +734,7 @@ impl Searcher<'_> {
             && e.score.abs() < MATE_BOUND
             && !self.limits.full_width
         {
-            let target = e.score - depth as i32;
+            let target = e.score - (singular_margin() * depth as i32) / 64;
             self.excluded[ply] = Some(m);
             let score = self.negamax(target - 1, target, (depth - 1) / 2, ply, refute);
             self.excluded[ply] = None;
@@ -743,6 +744,8 @@ impl Searcher<'_> {
             }
             if score < target {
                 only_move = Some(m);
+                let far_worse = beta - alpha == 1 && score < target - singular_twice();
+                more = 1 + u32::from(far_worse);
             } else if target >= beta {
                 // Several moves are good enough.
                 return target;
@@ -775,7 +778,7 @@ impl Searcher<'_> {
 
         let original_alpha = alpha;
         // So far behind that a quiet move is unlikely to catch up.
-        let hope = if selective && depth <= 4 {
+        let hope = if selective && depth <= 7 {
             guess + hopeless_base() + hopeless_depth() * depth as i32
         } else {
             INFINITY
@@ -793,7 +796,7 @@ impl Searcher<'_> {
             let m = moves[i];
             // Quiet moves that have kept failing, and at low depth those that
             // come after many others.
-            if selective && depth <= 6 && best > -MATE_BOUND && !is_forcing(m) {
+            if selective && depth <= 8 && best > -MATE_BOUND && !is_forcing(m) {
                 let depth = depth as i32;
                 let failing = self.quiet_history(m, ply) < -hopeless_history() * depth;
                 if failing || i as i32 * 16 >= late_base() + late_growth() * depth * depth {
@@ -804,7 +807,7 @@ impl Searcher<'_> {
                 continue;
             }
             let next_depth =
-                depth - 1 + u32::from(Some(m) == only_move) - 2 * u32::from(Some(m) == less);
+                depth - 1 + more * u32::from(Some(m) == only_move) - 2 * u32::from(Some(m) == less);
             // Moves that just lose material, by more at higher depth.
             if selective
                 && depth <= 8
