@@ -684,6 +684,14 @@ impl Searcher<'_> {
             }
         }
 
+        // So far behind that only a capture could help, so look at those alone.
+        if selective && depth <= 3 && guess + 150 + 200 * (depth * depth) as i32 <= alpha {
+            let score = self.quiesce(alpha, beta, ply);
+            if self.aborted || score <= alpha {
+                return score;
+            }
+        }
+
         // If passing the turn is already good enough, a real move surely is.
         // Not so with only pawns left, where having to move can lose.
         if selective
