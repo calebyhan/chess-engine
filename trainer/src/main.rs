@@ -15,11 +15,27 @@ use bullet_lib::{
     value::{ValueTrainerBuilder, loader::DirectSequentialDataLoader},
 };
 
-/// Sets of output weights, chosen by the number of pieces left.
+/// Sets of weights after the hidden layer, chosen by the number of pieces left.
 const OUTPUTS: usize = 8;
 const SCALE: f32 = 400.0;
 const HIDDEN_ONE: i16 = 255;
-const OUTPUT_ONE: i16 = 64;
+const SECOND_ONE: i16 = 64;
+/// Values in the two small layers.
+const SECOND: usize = 16;
+const THIRD: usize = 32;
+
+/// Weights by input, set and output, put in the order set, input and output.
+fn by_set(weights: &[f32], outputs: usize) -> Vec<f32> {
+    let inputs = weights.len() / (OUTPUTS * outputs);
+    let mut to = Vec::with_capacity(weights.len());
+    for set in 0..OUTPUTS {
+        for input in 0..inputs {
+            let start = (input * OUTPUTS + set) * outputs;
+            to.extend_from_slice(&weights[start..start + outputs]);
+        }
+    }
+    to
+}
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -31,30 +47,56 @@ fn main() {
 
     let mut trainer = ValueTrainerBuilder::default()
         .dual_perspective()
-        // Its default limits keep weights within 1.98, so that an output weight
-        // times an activation fits 16 bits in the engine.
+        // Its default limits keep weights within 1.98, so that those of the second
+        // layer fit 8 bits.
         .optimiser(AdamW)
         .inputs(Chess768)
         .output_buckets(MaterialCount::<OUTPUTS>)
         .save_format(&[
             SavedFormat::id("l0w").round().quantise::<i16>(HIDDEN_ONE),
             SavedFormat::id("l0b").round().quantise::<i16>(HIDDEN_ONE),
-            // Transposed, so that each set is stored in one piece.
+            // By set, four inputs, output and input, as the engine multiplies them.
             SavedFormat::id("l1w")
+                .transform(move |_, w| {
+                    let from = |set: usize, four: usize, output: usize, i: usize| {
+                        w[(four * 4 + i) * OUTPUTS * SECOND + set * SECOND + output]
+                    };
+                    let mut to = Vec::with_capacity(w.len());
+                    for set in 0..OUTPUTS {
+                        for four in 0..hidden / 4 {
+                            for output in 0..SECOND {
+                                to.extend((0..4).map(|i| from(set, four, output, i)));
+                            }
+                        }
+                    }
+                    to
+                })
                 .round()
-                .quantise::<i16>(OUTPUT_ONE)
-                .transpose(),
-            SavedFormat::id("l1b")
-                .round()
-                .quantise::<i16>(HIDDEN_ONE * OUTPUT_ONE),
+                .quantise::<i8>(SECOND_ONE),
+            SavedFormat::id("l1b"),
+            // By set, input and output.
+            SavedFormat::id("l2w").transform(|_, w| by_set(&w, THIRD)),
+            SavedFormat::id("l2b"),
+            SavedFormat::id("l3w").transform(|_, w| by_set(&w, 1)),
+            SavedFormat::id("l3b"),
         ])
         .loss_fn(|output, target| output.sigmoid().squared_error(target))
         .build(|builder, own_inputs, other_inputs, outputs| {
-            let layer = builder.new_affine("l0", 768, hidden);
-            let output = builder.new_affine("l1", 2 * hidden, OUTPUTS);
-            let own = layer.forward(own_inputs).screlu();
-            let other = layer.forward(other_inputs).screlu();
-            output.forward(own.concat(other)).select(outputs)
+            let mut layer = builder.new_affine("l0", 768, hidden);
+            layer.init_with_effective_input_size(32);
+            let second = builder.new_affine("l1", hidden, OUTPUTS * SECOND);
+            let third = builder.new_affine("l2", SECOND, OUTPUTS * THIRD);
+            let output = builder.new_affine("l3", THIRD, OUTPUTS);
+            // Each half of the hidden layer is multiplied by the other.
+            let half = |inputs, start| {
+                let part = layer.slice(start, start + hidden / 2);
+                part.forward(inputs).crelu()
+            };
+            let own = half(own_inputs, 0) * half(own_inputs, hidden / 2);
+            let other = half(other_inputs, 0) * half(other_inputs, hidden / 2);
+            let x = second.forward(own.concat(other)).select(outputs).screlu();
+            let x = third.forward(x).select(outputs).screlu();
+            output.forward(x).select(outputs)
         });
 
     let schedule = TrainingSchedule {

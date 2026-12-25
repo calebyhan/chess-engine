@@ -6,7 +6,7 @@
 //! Give it positions the network was not trained on. A network that does worse
 //! there than on its training data has learnt that data by heart.
 
-use chess_engine::data::RECORD_BYTES;
+use chess_engine::data::{RECORD_BYTES, fen};
 use chess_engine::network::evaluate;
 use chess_engine::position::Position;
 use std::process::ExitCode;
@@ -15,24 +15,6 @@ use std::process::ExitCode;
 const SCALE: f64 = 400.0;
 /// How far the trainer's target leans towards the game's result.
 const RESULT_SHARE: f64 = 0.3;
-
-/// The position in FEN, with the side to move always White.
-fn fen(record: &[u8; RECORD_BYTES]) -> String {
-    let occupied = u64::from_le_bytes(record[..8].try_into().unwrap());
-    let piece_on = |sq: usize| {
-        if occupied >> sq & 1 == 0 {
-            return '1';
-        }
-        let n = (occupied & ((1 << sq) - 1)).count_ones() as usize;
-        let piece = record[8 + n / 2] >> (4 * (n % 2)) & 15;
-        b"PNBRQK??pnbrqk"[usize::from(piece)] as char
-    };
-    let ranks: Vec<String> = (0..8)
-        .rev()
-        .map(|rank| (0..8).map(|file| piece_on(8 * rank + file)).collect())
-        .collect();
-    format!("{} w - - 0 1", ranks.join("/"))
-}
 
 fn run(paths: &[String]) -> Result<(), String> {
     let sigmoid = |score: f64| 1.0 / (1.0 + (-score / SCALE).exp());

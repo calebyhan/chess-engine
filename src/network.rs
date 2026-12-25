@@ -2,8 +2,9 @@
 //!
 //! Each side sees the board from its own end as 768 inputs, one per kind of
 //! piece, owner and square. A hidden layer of `HIDDEN` values is kept for each
-//! side, and a weighted sum of both gives the score for the side to move. The
-//! weights of that sum depend on how many pieces are left.
+//! side. Its first half is multiplied by its second, and two small layers turn
+//! the products of both sides into the score for the side to move. The weights
+//! of these layers depend on how many pieces are left.
 //!
 //! A move changes only a few inputs, so the hidden layers are updated from
 //! those of the position before instead of being worked out from nothing.
@@ -13,29 +14,42 @@ use crate::types::{Color, Move, PieceType, Square};
 
 const HIDDEN: usize = 1536;
 const INPUTS: usize = 768;
-/// Sets of output weights, each for an equal range of piece counts.
+/// Values in the two small layers.
+const SECOND: usize = 16;
+const THIRD: usize = 32;
+/// Sets of weights for the small layers, each for an equal range of piece counts.
 const OUTPUTS: usize = 8;
 /// The network's output 1.0 in centipawns.
-const SCALE: i32 = 400;
-/// What 1.0 is stored as in the hidden layer, and in the output weights.
-const HIDDEN_ONE: i32 = 255;
-const OUTPUT_ONE: i32 = 64;
+const SCALE: f32 = 400.0;
+/// What 1.0 is stored as in the hidden layer, in the products of its halves, and
+/// in the weights of the second layer.
+const HIDDEN_ONE: i16 = 255;
+const PRODUCT_ONE: f32 = (255 * 255) as f32 / 512.0;
+const SECOND_ONE: f32 = 64.0;
 /// Keeps scores clear of mate scores.
-const MAX_SCORE: i32 = 20_000;
+const MAX_SCORE: f32 = 20_000.0;
 
 type Hidden = [i16; HIDDEN];
+/// The products of both sides, own side first, each up to 127.
+#[repr(align(64))]
+struct Products([u8; HIDDEN]);
+/// For each four products the weights for every output.
+type SecondWeights = [[[i8; 4]; SECOND]; HIDDEN / 4];
 
 /// The layout of the file the trainer writes, padded to whole 64 bytes.
 #[repr(C, align(64))]
 struct Network {
     input_weights: [Hidden; INPUTS],
     input_bias: Hidden,
-    /// Own side first.
-    output_weights: [[Hidden; 2]; OUTPUTS],
-    output_bias: [i16; OUTPUTS],
+    second_weights: [SecondWeights; OUTPUTS],
+    second_bias: [[f32; SECOND]; OUTPUTS],
+    third_weights: [[[f32; THIRD]; SECOND]; OUTPUTS],
+    third_bias: [[f32; THIRD]; OUTPUTS],
+    output_weights: [[f32; THIRD]; OUTPUTS],
+    output_bias: [f32; OUTPUTS],
 }
 
-// SAFETY: any bytes are valid 16-bit integers, and `transmute` checks the size.
+// SAFETY: any bytes are valid integers and floats, and `transmute` checks the size.
 static NETWORK: Network = unsafe { std::mem::transmute(*include_bytes!("../networks/net.bin")) };
 
 /// The hidden layer before its activation, as White and as Black see it.
@@ -154,56 +168,192 @@ impl Accumulator {
         let us = pos.side_to_move().index();
         // From 2 to 32 pieces.
         let bucket = (pos.occupied().count() as usize - 2) / 32usize.div_ceil(OUTPUTS);
-        let weights = &NETWORK.output_weights[bucket];
-        let sum = output_sum(&self.0[us], &weights[0]) + output_sum(&self.0[us ^ 1], &weights[1]);
-        // The activation squares its input, which leaves one factor too many.
-        let output = sum / HIDDEN_ONE + i32::from(NETWORK.output_bias[bucket]);
-        let score = i64::from(output) * i64::from(SCALE) / i64::from(HIDDEN_ONE * OUTPUT_ONE);
-        score.clamp(i64::from(-MAX_SCORE), i64::from(MAX_SCORE)) as i32
+        let mut products = Products([0; HIDDEN]);
+        let (own, other) = products.0.split_at_mut(HIDDEN / 2);
+        multiply_halves(&self.0[us], own);
+        multiply_halves(&self.0[us ^ 1], other);
+        let sums = second_layer(&products, &NETWORK.second_weights[bucket]);
+
+        let mut third = NETWORK.third_bias[bucket];
+        for i in 0..SECOND {
+            let x = sums[i] as f32 / (PRODUCT_ONE * SECOND_ONE) + NETWORK.second_bias[bucket][i];
+            let x = x.clamp(0.0, 1.0);
+            for (sum, w) in third.iter_mut().zip(&NETWORK.third_weights[bucket][i]) {
+                *sum += x * x * w;
+            }
+        }
+        // Eight sums at a time, because the order of additions matters.
+        let mut output = [0.0; 8];
+        for (xs, ws) in third
+            .chunks_exact(8)
+            .zip(NETWORK.output_weights[bucket].chunks_exact(8))
+        {
+            for i in 0..8 {
+                let x = xs[i].clamp(0.0, 1.0);
+                output[i] += x * x * ws[i];
+            }
+        }
+        let output = output.iter().sum::<f32>() + NETWORK.output_bias[bucket];
+        (output * SCALE).clamp(-MAX_SCORE, MAX_SCORE) as i32
     }
 }
 
-/// Sum over the hidden layer of weight times clamped value squared.
-#[cfg(any(test, not(target_feature = "avx2")))]
-fn output_sum_plain(values: &Hidden, weights: &Hidden) -> i32 {
-    let mut sum = 0;
-    for (&v, &w) in values.iter().zip(weights) {
-        let v = i32::from(v).clamp(0, HIDDEN_ONE);
-        sum += v * v * i32::from(w);
+/// Tells for each product of each side whether it is not zero in `pos`.
+pub fn used_products(pos: &Position) -> [[bool; PRODUCTS]; 2] {
+    Accumulator::new(pos).0.map(|values| {
+        let mut products = [0; PRODUCTS];
+        multiply_halves(&values, &mut products);
+        products.map(|p| p != 0)
+    })
+}
+
+/// How many products one side has.
+pub const PRODUCTS: usize = HIDDEN / 2;
+
+/// The network file with the products in the given order, which changes no score.
+/// The network is fastest with those together that are zero together.
+pub fn arranged(order: &[usize]) -> Vec<u8> {
+    assert_eq!(order.len(), PRODUCTS);
+    let mut bytes = Vec::with_capacity(size_of::<Network>());
+    for hidden in NETWORK.input_weights.iter().chain([&NETWORK.input_bias]) {
+        for half in hidden.chunks_exact(PRODUCTS) {
+            bytes.extend(order.iter().flat_map(|&i| half[i].to_le_bytes()));
+        }
     }
-    sum
+    for weights in &NETWORK.second_weights {
+        for four in 0..HIDDEN / 4 {
+            for output in 0..SECOND {
+                bytes.extend((four * 4..four * 4 + 4).map(|i| {
+                    let from = i / PRODUCTS * PRODUCTS + order[i % PRODUCTS];
+                    weights[from / 4][output][from % 4] as u8
+                }));
+            }
+        }
+    }
+    let file: &[u8] = include_bytes!("../networks/net.bin");
+    bytes.extend_from_slice(&file[bytes.len()..]);
+    bytes
+}
+
+/// Clamps the hidden layer and multiplies its first half by its second.
+#[cfg(any(test, not(target_feature = "avx2")))]
+fn multiply_halves_plain(values: &Hidden, products: &mut [u8]) {
+    let (a, b) = values.split_at(HIDDEN / 2);
+    for ((product, &a), &b) in products.iter_mut().zip(a).zip(b) {
+        let clamp = |v: i16| u32::from(v.clamp(0, HIDDEN_ONE) as u16);
+        *product = (clamp(a) * clamp(b) / 512) as u8;
+    }
+}
+
+/// The weighted sums of the products for the second layer.
+#[cfg(any(test, not(target_feature = "avx2")))]
+fn second_layer_plain(products: &Products, weights: &SecondWeights) -> [i32; SECOND] {
+    let mut sums = [0; SECOND];
+    for (four, weights) in products.0.chunks_exact(4).zip(weights) {
+        for (sum, weights) in sums.iter_mut().zip(weights) {
+            for (&p, &w) in four.iter().zip(weights) {
+                *sum += i32::from(p) * i32::from(w);
+            }
+        }
+    }
+    sums
 }
 
 #[cfg(not(target_feature = "avx2"))]
-use output_sum_plain as output_sum;
+use {multiply_halves_plain as multiply_halves, second_layer_plain as second_layer};
 
-/// The same sum, 16 values at a time.
+/// The same as `multiply_halves_plain`, 32 values at a time.
 #[cfg(target_feature = "avx2")]
 #[inline]
-fn output_sum(values: &Hidden, weights: &Hidden) -> i32 {
+fn multiply_halves(values: &Hidden, products: &mut [u8]) {
     use std::arch::x86_64::*;
-    const LANES: usize = 16;
-    // SAFETY: the build has AVX2, and both arrays hold a whole number of
-    // vectors. The loads do not need alignment.
+    assert_eq!(products.len(), HIDDEN / 2);
+    const { assert!(HIDDEN % 64 == 0) };
+    // SAFETY: the build has AVX2, and both hold a whole number of vectors. The
+    // loads and stores do not need alignment.
     unsafe {
-        let one = _mm256_set1_epi16(HIDDEN_ONE as i16);
-        let mut sum = _mm256_setzero_si256();
-        for i in (0..HIDDEN).step_by(LANES) {
-            let v = _mm256_loadu_si256(values.as_ptr().add(i).cast());
-            let w = _mm256_loadu_si256(weights.as_ptr().add(i).cast());
-            let v = _mm256_min_epi16(_mm256_max_epi16(v, _mm256_setzero_si256()), one);
-            // Fits 16 bits because no output weight is beyond 127, which a test
-            // checks. Multiplying by v again widens to 32 bits.
-            let product = _mm256_mullo_epi16(v, w);
-            sum = _mm256_add_epi32(sum, _mm256_madd_epi16(product, v));
+        let one = _mm256_set1_epi16(HIDDEN_ONE);
+        let zero = _mm256_setzero_si256();
+        let product = |i: usize| {
+            let a = _mm256_loadu_si256(values.as_ptr().add(i).cast());
+            let b = _mm256_loadu_si256(values.as_ptr().add(HIDDEN / 2 + i).cast());
+            let a = _mm256_min_epi16(_mm256_max_epi16(a, zero), one);
+            let b = _mm256_min_epi16(_mm256_max_epi16(b, zero), one);
+            // Keeps the upper 16 bits, so shifted by 7 the result is a * b / 512.
+            _mm256_mulhi_epi16(_mm256_slli_epi16::<7>(a), b)
+        };
+        for i in (0..HIDDEN / 2).step_by(32) {
+            // Packing works on each half of the vectors, hence the reordering.
+            let bytes = _mm256_packus_epi16(product(i), product(i + 16));
+            let bytes = _mm256_permute4x64_epi64::<0b11_01_10_00>(bytes);
+            _mm256_storeu_si256(products.as_mut_ptr().add(i).cast(), bytes);
         }
-        let half = _mm_add_epi32(
-            _mm256_castsi256_si128(sum),
-            _mm256_extracti128_si256::<1>(sum),
-        );
-        let quarter = _mm_add_epi32(half, _mm_shuffle_epi32::<0b01_00_11_10>(half));
-        let last = _mm_add_epi32(quarter, _mm_shuffle_epi32::<0b10_11_00_01>(quarter));
-        _mm_cvtsi128_si32(last)
+    }
+}
+
+/// For every byte the places of its set bits.
+#[cfg(target_feature = "avx2")]
+static SET_BITS: [[u16; 8]; 256] = {
+    let mut table = [[0; 8]; 256];
+    let mut byte = 0;
+    while byte < 256 {
+        let (mut bit, mut count) = (0, 0);
+        while bit < 8 {
+            if byte >> bit & 1 == 1 {
+                table[byte][count] = bit as u16;
+                count += 1;
+            }
+            bit += 1;
+        }
+        byte += 1;
+    }
+    table
+};
+
+/// The same as `second_layer_plain`, but it skips products that are all zero.
+#[cfg(target_feature = "avx2")]
+#[inline]
+fn second_layer(products: &Products, weights: &SecondWeights) -> [i32; SECOND] {
+    use std::arch::x86_64::*;
+    const { assert!(HIDDEN % 32 == 0 && SECOND == 16) };
+    // SAFETY: the build has AVX2. `Products` is aligned and holds a whole number
+    // of vectors, and the weights of four products are two vectors.
+    unsafe {
+        // First list the fours to use, without branches that are hard to predict.
+        // Each step writes eight entries, of which only the first few count.
+        let mut list = [std::mem::MaybeUninit::<u16>::uninit(); HIDDEN / 4 + 8];
+        let mut count = 0;
+        let mut start = _mm_setzero_si128();
+        for i in (0..HIDDEN).step_by(32) {
+            let bytes = _mm256_load_si256(products.0.as_ptr().add(i).cast());
+            let used = _mm256_cmpgt_epi32(bytes, _mm256_setzero_si256());
+            let used = _mm256_movemask_ps(_mm256_castsi256_ps(used)) as usize;
+            let places = _mm_loadu_si128(SET_BITS[used].as_ptr().cast());
+            let to = list.as_mut_ptr().add(count).cast();
+            _mm_storeu_si128(to, _mm_add_epi16(start, places));
+            count += used.count_ones() as usize;
+            start = _mm_add_epi16(start, _mm_set1_epi16(8));
+        }
+
+        let ones = _mm256_set1_epi16(1);
+        let mut low = _mm256_setzero_si256();
+        let mut high = _mm256_setzero_si256();
+        for four in &list[..count] {
+            let four = usize::from(four.assume_init());
+            let p = _mm256_set1_epi32(products.0.as_ptr().cast::<i32>().add(four).read());
+            let w = weights.as_ptr().add(four).cast::<__m256i>();
+            // Two products of at most 127 * 127 fit 16 bits.
+            let add = |sum, w| {
+                let pairs = _mm256_maddubs_epi16(p, w);
+                _mm256_add_epi32(sum, _mm256_madd_epi16(pairs, ones))
+            };
+            low = add(low, _mm256_loadu_si256(w));
+            high = add(high, _mm256_loadu_si256(w.add(1)));
+        }
+        let mut sums = [0; SECOND];
+        _mm256_storeu_si256(sums.as_mut_ptr().cast(), low);
+        _mm256_storeu_si256(sums.as_mut_ptr().add(8).cast(), high);
+        sums
     }
 }
 
@@ -325,20 +475,39 @@ mod tests {
     }
 
     #[test]
-    fn output_weights_fit_the_fast_sum() {
-        let weights = NETWORK.output_weights.as_flattened().as_flattened();
-        assert!(weights.iter().all(|w| w.abs() <= 127));
+    fn weights_fit_the_fast_sum() {
+        let weights = NETWORK.second_weights.as_flattened().as_flattened();
+        assert!(weights.as_flattened().iter().all(|&w| w >= -127));
     }
 
     #[test]
-    fn fast_and_plain_sums_agree() {
+    fn fast_and_plain_layers_agree() {
         for offset in 0..50 {
-            // Up to 499, and for the weights the greatest allowed, 127.
-            let values = std::array::from_fn(|i| ((i * 37 + offset * 11) % 700) as i16 - 200);
-            let weights = std::array::from_fn(|i| ((i * 53 + offset * 7) % 255) as i16 - 127);
+            // Up to 499, with a stretch of zeros.
+            let values = std::array::from_fn(|i| match i {
+                100..120 => 0,
+                _ => ((i * 37 + offset * 11) % 700) as i16 - 200,
+            });
+            let mut products = Products([0; HIDDEN]);
+            let mut plain = [0; HIDDEN / 2];
+            multiply_halves(&values, &mut products.0[..HIDDEN / 2]);
+            multiply_halves_plain(&values, &mut plain);
+            assert_eq!(products.0[..HIDDEN / 2], plain);
+            products.0[HIDDEN / 2..].fill(127);
+
+            // The greatest weights allowed are 127, in some places on end.
+            let weight = |i: usize| match i % 1000 {
+                0..100 => 127,
+                n => ((n * 53 + offset * 7) % 255) as u8 as i8,
+            };
+            let weights = std::array::from_fn(|i| {
+                std::array::from_fn(|j| {
+                    std::array::from_fn(|k| weight(i * 64 + j * 4 + k).max(-127))
+                })
+            });
             assert_eq!(
-                output_sum(&values, &weights),
-                output_sum_plain(&values, &weights)
+                second_layer(&products, &weights),
+                second_layer_plain(&products, &weights)
             );
         }
     }
