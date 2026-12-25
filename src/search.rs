@@ -241,6 +241,8 @@ pub struct Memory {
     /// How far search results have been from the evaluation, by side to move and
     /// a feature of the position: its pawns, then each side's other pieces.
     corrections: Box<[[[i16; CORRECTIONS]; 3]; 2]>,
+    /// The same by the last two moves.
+    line_corrections: Box<[[i16; PIECE_SQUARES]; PIECE_SQUARES]>,
     /// Recent results of the network. The upper 48 bits are those of the
     /// position's hash, the rest is the score.
     evals: Box<[u64; EVALS]>,
@@ -262,6 +264,10 @@ impl Memory {
                 .into_boxed_slice()
                 .try_into()
                 .expect("two sides"),
+            line_corrections: vec![[0; PIECE_SQUARES]; PIECE_SQUARES]
+                .into_boxed_slice()
+                .try_into()
+                .expect("one for each move"),
             evals: vec![0; EVALS]
                 .into_boxed_slice()
                 .try_into()
@@ -351,7 +357,7 @@ impl Searcher<'_> {
 
     /// Centipawns for the side to move.
     #[inline]
-    fn evaluate(&mut self) -> i32 {
+    fn evaluate(&mut self, ply: usize) -> i32 {
         // Transpositions and repeated searches ask for the same positions again.
         let hash = self.game.position().hash();
         let slot = &mut self.memory.evals[hash as usize % EVALS];
@@ -372,7 +378,18 @@ impl Searcher<'_> {
             .zip(&self.memory.corrections[side])
             .map(|(key, table)| i32::from(table[key]))
             .sum();
-        eval + sum / (2 * CORRECTION_UNIT)
+        let line = self
+            .last_two_moves(ply)
+            .map_or(0, |(a, b)| i32::from(self.memory.line_corrections[a][b]));
+        eval + (sum + line) / (2 * CORRECTION_UNIT)
+    }
+
+    #[inline(always)]
+    fn last_two_moves(&self, ply: usize) -> Option<(usize, usize)> {
+        if ply < 2 {
+            return None;
+        }
+        Some((self.played[ply - 2]?, self.played[ply - 1]?))
     }
 
     /// Where the position is kept in each table of `corrections`.
@@ -413,7 +430,7 @@ impl Searcher<'_> {
     }
 
     /// Learns that the search found `score` where the evaluation said `eval`.
-    fn adjust_corrections(&mut self, score: i32, eval: i32, depth: u32) {
+    fn adjust_corrections(&mut self, score: i32, eval: i32, depth: u32, ply: usize) {
         let side = self.game.position().side_to_move().index();
         let keys = self.correction_keys();
         let bonus = ((score - eval) * CORRECTION_UNIT * depth as i32 / 8)
@@ -421,6 +438,11 @@ impl Searcher<'_> {
         for (key, table) in keys.into_iter().zip(&mut self.memory.corrections[side]) {
             let c = i32::from(table[key]);
             table[key] = (c + bonus - c * bonus.abs() / CORRECTION_LIMIT) as i16;
+        }
+        if let Some((a, b)) = self.last_two_moves(ply) {
+            let slot = &mut self.memory.line_corrections[a][b];
+            let c = i32::from(*slot);
+            *slot = (c + bonus - c * bonus.abs() / CORRECTION_LIMIT) as i16;
         }
     }
 
@@ -601,7 +623,7 @@ impl Searcher<'_> {
         // evaluation.
         let mut guess = 0;
         if selective {
-            guess = self.evaluate();
+            guess = self.evaluate(ply);
             if let Some(e) = entry
                 && e.score.abs() < MATE_BOUND
                 && match e.bound {
@@ -780,7 +802,7 @@ impl Searcher<'_> {
             && best.abs() < MATE_BOUND
             && best_move.is_none_or(|m| !is_forcing(m))
         {
-            let eval = self.evaluate();
+            let eval = self.evaluate(ply);
             // A bound says nothing if the evaluation already satisfies it.
             let informative = match bound {
                 Bound::Exact => true,
@@ -788,7 +810,7 @@ impl Searcher<'_> {
                 Bound::Upper => best < eval,
             };
             if informative {
-                self.adjust_corrections(best, eval, depth);
+                self.adjust_corrections(best, eval, depth, ply);
             }
         }
         let entry = Entry {
@@ -828,13 +850,13 @@ impl Searcher<'_> {
             return 0;
         }
         if ply >= MAX_PLY {
-            return self.evaluate();
+            return self.evaluate(ply);
         }
 
         let mut best = -INFINITY;
         if !in_check {
             // The side to move can usually do at least as well by not capturing.
-            best = self.evaluate();
+            best = self.evaluate(ply);
             if best >= beta {
                 return best;
             }
@@ -855,6 +877,7 @@ impl Searcher<'_> {
             if !in_check && !self.limits.full_width && exchange(self.game.position(), m) < 0 {
                 continue;
             }
+            self.played[ply] = Some(self.piece_square(m));
             let undo = self.make(m);
             let score = -self.quiesce(-beta, -alpha, ply + 1);
             self.unmake(m, undo);
