@@ -50,42 +50,42 @@ pub fn set(values: &[i32]) {
 
 parameters! {
     /// Give up on the opponent's behalf when this far ahead, for each ply left.
-    far_ahead = 80 in 20..180;
+    far_ahead = 88 in 20..180;
     /// Plies to take off after passing, in 1024ths: always, for each ply of depth
     /// and for each centipawn ahead.
-    null_move_base = 4096 in 2048..6144;
-    null_move_depth = 256 in 64..512;
-    null_move_ahead = 0 in 0..10;
+    null_move_base = 4714 in 2048..6144;
+    null_move_depth = 351 in 64..512;
+    null_move_ahead = 2 in 0..10;
     /// Skip quiet moves when this far behind, plus some for each ply left.
-    hopeless_base = 100 in 0..300;
-    hopeless_depth = 100 in 30..250;
+    hopeless_base = 37 in 0..300;
+    hopeless_depth = 36 in 30..250;
     /// Skip quiet moves with a history this bad for each ply left.
-    hopeless_history = 1500 in 400..5000;
+    hopeless_history = 2076 in 400..5000;
     /// Skip quiet moves after this many moves, in sixteenths: always, and for each
     /// squared ply.
-    late_base = 96 in 16..256;
-    late_growth = 32 in 8..96;
+    late_base = 126 in 16..256;
+    late_growth = 51 in 8..96;
     /// Change the margin or the reduction when the evaluation has risen or not.
-    ahead_improving = 40 in 0..160;
-    reduce_falling = 200 in 0..1400;
+    ahead_improving = 38 in 0..160;
+    reduce_falling = 223 in 0..1400;
     /// Skip moves that lose this much, times the depth or its square.
-    losing_capture = 100 in 30..250;
-    losing_quiet = 30 in 8..80;
+    losing_capture = 84 in 30..250;
+    losing_quiet = 13 in 8..80;
     /// Plies to take off late moves, in 1024ths.
-    reduce_base = 768 in 0..2048;
-    reduce_growth = 455 in 200..900;
-    reduce_wide = 1024 in 0..2048;
-    reduce_refute = 1024 in 0..2500;
-    reduce_history = 128 in 20..350;
+    reduce_base = 922 in 0..2048;
+    reduce_growth = 624 in 200..900;
+    reduce_wide = 947 in 0..2048;
+    reduce_refute = 1131 in 0..2500;
+    reduce_history = 174 in 20..350;
     /// History for each squared ply, up to a limit.
-    reward = 16 in 4..64;
-    reward_limit = 2000 in 500..6000;
-    penalty = 16 in 4..64;
-    penalty_limit = 2000 in 500..6000;
+    reward = 40 in 4..64;
+    reward_limit = 2570 in 500..6000;
+    penalty = 31 in 4..64;
+    penalty_limit = 1234 in 500..6000;
     /// Half the first window around the last score.
-    window = 20 in 6..50;
+    window = 32 in 6..50;
     /// How far to trust corrections of the evaluation, in 128ths, and how fast
     /// to learn them, in 1024ths.
-    correction_weight = 64 in 20..160;
-    correction_rate = 128 in 30..350;
+    correction_weight = 98 in 20..160;
+    correction_rate = 157 in 30..350;
 }
