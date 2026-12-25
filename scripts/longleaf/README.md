@@ -69,11 +69,12 @@ need not be downloaded. Work in a folder `chess-train` next to the data folder:
 
 - `trainers/output-buckets/` holds the `trainer` folder of this repository. The others,
   `trainers/main/` with one output bucket and `trainers/king-buckets/`, hold that of
-  commit `c778f69` and of the branch `not-kept/king-buckets`.
+  commit `c778f69` and of the branch `not-kept/king-buckets`. `layers` is on
+  the branch `not-kept/layers`.
 - `sbatch train-build.sbatch` downloads Rust and bullet into the folder and builds
   the trainers in `bin/`. It needs a CPU only.
-- `sbatch --export=ALL,RUN=run-JOB,NAME=r3,TASKS="001 002" shuffle.sbatch` joins and
-  shuffles data. Leave out one task, to measure the networks on.
+- `sbatch --export=ALL,NAME=r3,FOLDERS="run-JOB/task-0[0-4]?" shuffle.sbatch` joins and
+  shuffles data, of several runs too. Leave out one task, to measure the networks on.
 - Then train. Variant, name, hidden values, superbatches and data:
 
       sbatch -p rtx6k_gpu --qos=gpu_rtx6k -t 60 -J r3-h1024 \

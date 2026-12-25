@@ -47,6 +47,27 @@ The last fix came from a test. With the new network the engine sometimes missed 
 in two with four threads at depth 10, because the rules that skip moves also apply when
 far ahead. Now it finds that mate at depth 3.
 
+### Rating against other engines, and against the night before
+
+On Longleaf: 10 s plus 0.1 s per move, one thread, 64 MB hash. The machines differ from
+the PC, so this is not quite comparable to earlier ratings. CCRL Blitz ratings read from
+the list of 2026-12-22.
+
+| Version | Opponent | CCRL Blitz | Games, wins / losses / draws | Elo | Implied rating |
+|---|---|---|---|---|---|
+| `cb654e2` | Black Marlin 9.0 | 3591 | 1,024, 156 / 186 / 682 | -10.2 ± 11.8 | 3581 |
+| `4328ddd` | Black Marlin 9.0 | 3591 | 1,024, 155 / 232 / 637 | -26.2 ± 13.0 | 3565 |
+| `4328ddd` | Weiss 2.0 | 3319 | 768, 599 / 15 / 154 | +346.5 ± 26.9 | 3666 |
+
+The two opponents disagree by about 100. The one of nearly equal strength counts for
+more, so the engine stands at **about 3580 on the CCRL Blitz scale**, give or take 100.
+In the first match Black Marlin lost three games on time, by 1 to 5 ms, all on one node.
+Black Marlin is the official Linux build of its release 9.0, SHA-256 `980bd51860fc...`.
+Weiss was built there from its source.
+
+At 5 s plus 50 ms, `4328ddd` against `17e1e02`, the version before this phase: 1,920
+games, 1,231 / 24 / 665, **+256.8 ± 12.6**.
+
 ### Tuning
 
 `src\bin\tune.rs` finds the settings in `src\tune.rs` by self-play (SPSA), started with
