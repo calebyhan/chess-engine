@@ -65,7 +65,7 @@
   `r12-h512` used those and all the data of `ll-h512`, 690,243,077 positions
 - Error on task 50: 0.009278 and 0.009625. For `ll-h512` it is 0.010345.
 
-## r3-h512, in the engine (2026-12-24)
+## r3-h512 (2026-12-24)
 
 - SHA-256: `1F6DA1BAC6CB33C73F38079C3ED3B26590F6DDB0271002BC0BBC2EF3768A0AB5`
 - Shape: 512 hidden values
@@ -92,7 +92,7 @@ means one set of output weights for each range of the number of pieces.
 | `r3-h1024-k4` | 1,024, 4 king buckets | 60 | Longleaf | `c982c49b3bd451dd8f10073e14dd7ac6ab3a7e81623b1fb280f3bc4c0089235f` | No, lost its match |
 | `r3-h2048-o8-200` | 2,048, 8 output buckets | 200 | Longleaf | `db6da4edf6843723982ecbcbae3e44db8b19e66642501d22b926f56162b84abc` | No, lost its match |
 
-## r34-h1536-o8-200, in the engine (2026-12-25)
+## r34-h1536-o8-200 (2026-12-25)
 
 - SHA-256: `65353d5705ed69a9f3c2cff67f53d602e438601d5a91174aa865cf832358c149`
 - Shape: 1,536 hidden values, 8 output buckets, as `r3-h1536-o8-200`
@@ -123,3 +123,10 @@ For `r3-h1536-o8-200` this error is 0.009246.
 Run `14385268` on Longleaf has 199,641,855 positions, 32 tasks of 8 threads for 2 hours,
 played by the engine at `4328ddd` with the network `r3-h1536-o8-200`, bench 498435, 5,000
 nodes per move. Task 32 is held out.
+
+## r345-h1536-o8-200, in the engine (2026-12-25)
+
+- SHA-256: `df63ece99b7997527aedf9f7b4a555b094da40ec936b82c232f74f3a992b27b0`
+- Shape: 1,536 hidden values, 8 output buckets, as `r34-h1536-o8-200`
+- Data: that of `r34-h1536-o8-200` and tasks 1 to 31 of run `14385268`, shuffled together
+- Training: on Longleaf, 200 superbatches, otherwise as `r34-h1536-o8-200`

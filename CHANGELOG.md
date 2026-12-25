@@ -39,6 +39,7 @@ engines scored -0.2 ± 5.4 over 4,000 games.
 | Judge quiet moves by whether they enter or leave attacked squares too | 4,002, 513 / 432 / 3,057, +7.0 ± 4.9 | `4328ddd` |
 | Same network shape, trained on 1.16 billion positions of rounds three and four | 2,394, 355 / 283 / 1,756, +10.5 ± 6.8 | `e75b7a8` |
 | Cut no corners once the score is beyond 2,500, together with the network above | 3,696, 519 / 442 / 2,735, +7.2 ± 5.5 against the version before both | `cb654e2` |
+| Same network shape, trained on 1.35 billion positions of rounds three to five | 8,000, 1,061 / 948 / 5,991, +4.9 ± 3.6 | `5c59196` |
 
 `4b09db8` still carried the old network by mistake. `8c4543e` puts in the one that was matched.
 The first tuned settings were played against the latter.
