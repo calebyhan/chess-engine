@@ -11,7 +11,7 @@ use crate::network::Evaluator;
 use crate::position::Undo;
 use crate::table::{Bound, Entry, Table};
 use crate::time::Budget;
-use crate::types::{Move, PieceType};
+use crate::types::{Color, Move, PieceType};
 use std::cmp::Reverse;
 use std::fmt;
 use std::sync::LazyLock;
@@ -230,6 +230,9 @@ pub struct Memory {
     /// The same for a quiet move as an answer to the moves one and two plies
     /// before it. Each move is known by its piece and target square.
     replies: Box<[Replies; 2]>,
+    /// How far search results have been from the evaluation, by side to move and
+    /// a feature of the position: its pawns, then each side's other pieces.
+    corrections: Box<[[[i16; CORRECTIONS]; 3]; 2]>,
 }
 
 impl Memory {
@@ -242,9 +245,19 @@ impl Memory {
         Memory {
             history: Box::new([[[0; 64]; 64]; 2]),
             replies,
+            corrections: vec![[[0; CORRECTIONS]; 3]; 2]
+                .into_boxed_slice()
+                .try_into()
+                .expect("two sides"),
         }
     }
 }
+
+const CORRECTIONS: usize = 1 << 14;
+/// Units of `corrections` in a centipawn.
+const CORRECTION_UNIT: i32 = 64;
+/// The furthest a single correction can go.
+const CORRECTION_LIMIT: i32 = 64 * CORRECTION_UNIT;
 
 struct Searcher<'a> {
     game: Game,
@@ -322,7 +335,67 @@ impl Searcher<'_> {
     /// Centipawns for the side to move.
     #[inline]
     fn evaluate(&mut self) -> i32 {
-        self.evaluator.evaluate(self.game.position().side_to_move())
+        let eval = self.evaluator.evaluate(self.game.position().side_to_move());
+        if self.limits.full_width {
+            return eval;
+        }
+        let side = self.game.position().side_to_move().index();
+        let sum: i32 = self
+            .correction_keys()
+            .into_iter()
+            .zip(&self.memory.corrections[side])
+            .map(|(key, table)| i32::from(table[key]))
+            .sum();
+        eval + sum / (2 * CORRECTION_UNIT)
+    }
+
+    /// Where the position is kept in each table of `corrections`.
+    #[inline]
+    fn correction_keys(&self) -> [usize; 3] {
+        const MIX: [u64; 5] = [
+            0x9e37_79b9_7f4a_7c15,
+            0xbf58_476d_1ce4_e5b9,
+            0x94d0_49bb_1331_11eb,
+            0xd6e8_feb8_6659_fd93,
+            0xff51_afd7_ed55_8ccd,
+        ];
+        let pos = self.game.position();
+        let mix = |boards: &mut dyn Iterator<Item = u64>| {
+            let sum = boards.zip(MIX).fold(0u64, |sum, (board, mix)| {
+                (sum ^ board).wrapping_mul(mix).rotate_left(29)
+            });
+            (sum.wrapping_mul(MIX[0]) >> 50) as usize
+        };
+        let pieces = |color| {
+            mix(&mut [
+                PieceType::Knight,
+                PieceType::Bishop,
+                PieceType::Rook,
+                PieceType::Queen,
+                PieceType::King,
+            ]
+            .into_iter()
+            .map(|kind| pos.pieces(color, kind).0))
+        };
+        [
+            mix(&mut [Color::White, Color::Black]
+                .into_iter()
+                .map(|color| pos.pieces(color, PieceType::Pawn).0)),
+            pieces(Color::White),
+            pieces(Color::Black),
+        ]
+    }
+
+    /// Learns that the search found `score` where the evaluation said `eval`.
+    fn adjust_corrections(&mut self, score: i32, eval: i32, depth: u32) {
+        let side = self.game.position().side_to_move().index();
+        let keys = self.correction_keys();
+        let bonus = ((score - eval) * CORRECTION_UNIT * depth as i32 / 8)
+            .clamp(-CORRECTION_LIMIT / 4, CORRECTION_LIMIT / 4);
+        for (key, table) in keys.into_iter().zip(&mut self.memory.corrections[side]) {
+            let c = i32::from(table[key]);
+            table[key] = (c + bonus - c * bonus.abs() / CORRECTION_LIMIT) as i16;
+        }
     }
 
     /// Counts a node and decides whether to give up. The clock is read only
@@ -657,6 +730,22 @@ impl Searcher<'_> {
         } else {
             Bound::Upper
         };
+        if !in_check
+            && !self.limits.full_width
+            && best.abs() < MATE_BOUND
+            && best_move.is_none_or(|m| !is_forcing(m))
+        {
+            let eval = self.evaluate();
+            // A bound says nothing if the evaluation already satisfies it.
+            let informative = match bound {
+                Bound::Exact => true,
+                Bound::Lower => best > eval,
+                Bound::Upper => best < eval,
+            };
+            if informative {
+                self.adjust_corrections(best, eval, depth);
+            }
+        }
         let entry = Entry {
             best: best_move,
             score: best,
