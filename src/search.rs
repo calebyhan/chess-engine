@@ -4,7 +4,7 @@
 //! table's move first, then captures by victim and attacker. Each further
 //! addition is tested on its own.
 
-use crate::exchange::exchange;
+use crate::exchange::exchange_below;
 use crate::game::Game;
 use crate::movegen::{MAX_MOVES, MoveList};
 use crate::network::Evaluator;
@@ -750,12 +750,15 @@ impl Searcher<'_> {
             if selective
                 && depth <= 8
                 && best > -MATE_BOUND
-                && exchange(self.game.position(), m)
-                    < if is_forcing(m) {
+                && exchange_below(
+                    self.game.position(),
+                    m,
+                    if is_forcing(m) {
                         -losing_capture() * depth as i32
                     } else {
                         -losing_quiet() * (depth * depth) as i32
-                    }
+                    },
+                )
             {
                 continue;
             }
@@ -916,7 +919,7 @@ impl Searcher<'_> {
         moves[..forcing].sort_unstable_by_key(|&m| Reverse(self.capture_rank(m)));
         for &m in moves.iter() {
             // A capture that loses material rarely beats standing still.
-            if !in_check && !self.limits.full_width && exchange(self.game.position(), m) < 0 {
+            if !in_check && !self.limits.full_width && exchange_below(self.game.position(), m, 0) {
                 continue;
             }
             self.played[ply] = Some(self.piece_square(m));

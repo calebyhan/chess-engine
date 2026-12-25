@@ -8,6 +8,24 @@ use crate::types::{Move, PieceType};
 /// Centipawns, in `PieceType` order. The king can never be given up.
 const VALUE: [i32; 6] = [100, 320, 330, 500, 950, 20_000];
 
+/// Whether `exchange` is below `limit`. Often clear without working it out,
+/// because no exchange can lose more than the piece that moves.
+#[inline]
+pub fn exchange_below(pos: &Position, m: Move, limit: i32) -> bool {
+    if m.promotion().is_none() {
+        let value = |sq| pos.piece_on(sq).map_or(0, |k| VALUE[k.index()]);
+        let gain = if m.kind() == Move::EN_PASSANT {
+            VALUE[0]
+        } else {
+            value(m.to())
+        };
+        if gain - value(m.from()) >= limit {
+            return false;
+        }
+    }
+    exchange(pos, m) < limit
+}
+
 /// The material balance in centipawns for the side playing `m`. Pins are
 /// ignored.
 pub fn exchange(pos: &Position, m: Move) -> i32 {
@@ -64,6 +82,26 @@ pub fn exchange(pos: &Position, m: Move) -> i32 {
 mod tests {
     use super::*;
     use crate::game::Game;
+
+    #[test]
+    fn the_shortcut_agrees() {
+        for fen in [
+            "r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1",
+            "n1n5/PPPk4/8/8/8/8/4Kppp/5N1N b - - 0 1",
+            "rnbqkbnr/ppp1p1pp/8/3pPp2/8/8/PPPP1PPP/RNBQKBNR w KQkq f6 0 3",
+        ] {
+            let pos: Position = fen.parse().unwrap();
+            for &m in pos.legal_moves().iter() {
+                for limit in (-1_000..=1_000).step_by(50) {
+                    assert_eq!(
+                        exchange_below(&pos, m, limit),
+                        exchange(&pos, m) < limit,
+                        "{fen} {m}"
+                    );
+                }
+            }
+        }
+    }
 
     #[test]
     fn exchanges() {
