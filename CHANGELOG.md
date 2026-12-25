@@ -116,6 +116,9 @@ raised the depths up to which some rules apply.
 | Judge quiet moves by how they did with similar pawns too | 2,406, 261 / 294 / 1,851, -4.8 ± 6.2, rejected |
 | Reduce late quiet checks too, but less | 8,000, 924 / 876 / 6,200, +2.1 ± 3.5, undecided |
 | Reduce from the second move on where the window is narrow | 8,000, 960 / 900 / 6,140, +2.6 ± 3.5, undecided |
+| Look at quiet answers to a check only until one holds | 1,612, 141 / 195 / 1,276, -11.6 ± 7.2, rejected |
+| Return less than the evaluation when far ahead | 8,000, 916 / 864 / 6,220, +2.3 ± 3.4, undecided |
+| Look less deeply once a move beat expectations | 7,198, 850 / 861 / 5,487, -0.5 ± 3.7, rejected |
 | Two small layers after 1,536 hidden values, round three data | 1,616, 222 / 268 / 1,126, -9.9 ± 8.8, rejected. Its error is 2% lower, but it searched 17% fewer positions per second |
 | The same on round four data alone, after a speedup | 808, 108 / 163 / 537, -23.7 ± 14.0, rejected. It also failed the test that a queen up scores more than 800 for both sides to move |
 | The same on rounds three and four | 7,848, 1,104 / 996 / 5,748, +4.8 ± 3.8, accepted, but not kept because it fails the same test |
