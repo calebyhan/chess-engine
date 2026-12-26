@@ -200,6 +200,9 @@ The network in the engine, trained on round seven as well (`r34567s-h1536-L-200`
 positions from uneven games), was not matched. It fails the test that a queen up scores more
 than 800 (-683 with the other side to move). On held-out positions of rounds six and seven its
 error is 0.7% and 0.1% lower, on those of round three 1.8% higher.
+Trained for 400 superbatches its error is 1.2% and 0.4% lower there, but it fails the same test
+(-608). Matched only to learn from it, it was rejected: 4,802 games, 610 / 644 / 3,548,
+-2.5 ± 4.8. So a slightly lower error on such positions does not make the engine stronger.
 
 ## Phase 7: play on Lichess (2026-12-25)
 
