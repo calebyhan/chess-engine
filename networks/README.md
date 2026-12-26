@@ -155,7 +155,7 @@ Not in the engine: `r3456h-h1536-o8-200`, SHA-256 `83511d326646...`, and the lay
 `r3456h-h1536-L-200`, `1d06460077f6...`. Both trained on the data of `r3456-h1536-o8-200`
 and tasks 1 to 31 of this run, 1,782,863,879 positions, otherwise as before.
 
-## r3456s-h1536-L-200, in the engine (2026-12-26)
+## r3456s-h1536-L-200 (2026-12-26)
 
 - SHA-256: `2c925d85dd6c48aefef912d9b6cc4bd15143c2bf9a12d1693514d44cf19f8682` after
   `arrange` with part 0 of task 50 of run `14336014`, `7674814f088f...` as trained
@@ -177,3 +177,14 @@ threads for 4 hours, played by the engine at `9c780f1` with the network
 
 Run `14475834` on Longleaf has 329,534,878 positions from 3,252,799 games, made like round
 seven by the same engine. Task 32 is held out.
+
+## r3456s-h1536-LM-200, in the engine (2026-12-26)
+
+- SHA-256: `8677e030f86293a2d4599a9534a3ccb84e7c21f482d0d80b2d47e0e4bc97f710` after
+  `arrange` with part 0 of task 50 of run `14336014`, `a69d6c14b32f...` as trained
+- Shape: that of `r3456s-h1536-L-200`, but each side sees the board mirrored when its own
+  king is on files e to h
+- Data and training: as `r3456s-h1536-L-200`
+- Error on part 0 of task 50 of run `14336014`: 0.009121, before 0.009145. On part 0 of task
+  32 of run `14399703` 0.008436, before 0.008546, and of run `14462366` 0.008567, before
+  0.008556

@@ -42,6 +42,7 @@ engines scored -0.2 ± 5.4 over 4,000 games.
 | Same network shape, trained on 1.35 billion positions of rounds three to five | 8,000, 1,061 / 948 / 5,991, +4.9 ± 3.6 | `5c59196` |
 | Same network shape, trained on 1.67 billion positions of rounds three to six | 4,498, 583 / 503 / 3,412, +6.2 ± 4.8, LLR 3.04. The 162 games that ended while the match was being stopped bring it to +5.9 ± 4.7, LLR 2.93, just under the limit of 2.94 | `64a94b1` |
 | Two small layers after 1,536 hidden values, 0.9% of the data from games that start with pieces missing | 5,592, 751 / 658 / 4,183, +5.8 ± 4.3, LLR 3.30. Searches about 35% fewer positions per second on the PC | `e28e097` |
+| Mirror the board when the own king is on files e to h, same shape and data | 7,052, 1,110 / 988 / 4,954, +6.0 ± 4.3, LLR 3.75 | `11643e7` |
 
 `4b09db8` still carried the old network by mistake. `8c4543e` puts in the one that was matched.
 The first tuned settings were played against the latter.
