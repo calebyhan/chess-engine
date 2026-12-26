@@ -137,7 +137,7 @@ Run `14399703` on Longleaf has 329,418,292 positions from 3,320,942 games, 32 ta
 threads for 3 hours, played by the engine at `1de2c1b` with the network
 `r345-h1536-o8-200`, bench 1029538, 5,000 nodes per move. Task 32 is held out.
 
-## r3456-h1536-o8-200, in the engine (2026-12-25)
+## r3456-h1536-o8-200 (2026-12-25)
 
 - SHA-256: `230f743a90422ffa7a9ecff3654231bdddb3a3b5eb1c0afe4e01a7eada8d7750`
 - Shape: 1,536 hidden values, 8 output buckets, as `r345-h1536-o8-200`
@@ -154,3 +154,15 @@ with one or two pieces missing. Task 32 is held out.
 Not in the engine: `r3456h-h1536-o8-200`, SHA-256 `83511d326646...`, and the layered
 `r3456h-h1536-L-200`, `1d06460077f6...`. Both trained on the data of `r3456-h1536-o8-200`
 and tasks 1 to 31 of this run, 1,782,863,879 positions, otherwise as before.
+
+## r3456s-h1536-L-200, in the engine (2026-12-26)
+
+- SHA-256: `2c925d85dd6c48aefef912d9b6cc4bd15143c2bf9a12d1693514d44cf19f8682` after
+  `arrange` with part 0 of task 50 of run `14336014`, `7674814f088f...` as trained
+- Shape: 1,536 hidden values, then layers of 16 and 32, all after the hidden one in 8 sets
+  chosen by the number of pieces
+- Data: that of `r3456-h1536-o8-200` and tasks 1 to 5 of run `14413951`, shuffled together,
+  1,683,954,382 positions, 15,605,171 of them from the uneven games
+- Training: on Longleaf, 200 superbatches, otherwise as `r3456-h1536-o8-200`
+- Error on part 0 of task 50 of run `14336014`: 0.009145. For `r3456-h1536-o8-200` it is
+  0.009358.

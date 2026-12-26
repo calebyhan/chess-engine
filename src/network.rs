@@ -199,12 +199,13 @@ pub fn arranged(order: &[usize]) -> Vec<u8> {
     assert_eq!(order.len(), PRODUCTS);
     let mut bytes = Vec::with_capacity(size_of::<Network>());
     for hidden in NETWORK.input_weights.iter().chain([&NETWORK.input_bias]) {
-        for half in hidden.chunks_exact(PRODUCTS) {
+        for half in hidden.as_chunks::<PRODUCTS>().0 {
             bytes.extend(order.iter().flat_map(|&i| half[i].to_le_bytes()));
         }
     }
     for weights in &NETWORK.second_weights {
         for four in 0..HIDDEN / 4 {
+            #[allow(clippy::needless_range_loop)]
             for output in 0..SECOND {
                 bytes.extend((four * 4..four * 4 + 4).map(|i| {
                     let from = i / PRODUCTS * PRODUCTS + order[i % PRODUCTS];
@@ -232,7 +233,7 @@ fn multiply_halves_plain(values: &Hidden, products: &mut [u8]) {
 #[cfg(any(test, not(target_feature = "avx2")))]
 fn second_layer_plain(products: &Products, weights: &SecondWeights) -> [i32; SECOND] {
     let mut sums = [0; SECOND];
-    for (four, weights) in products.0.chunks_exact(4).zip(weights) {
+    for (four, weights) in products.0.as_chunks::<4>().0.iter().zip(weights) {
         for (sum, weights) in sums.iter_mut().zip(weights) {
             for (&p, &w) in four.iter().zip(weights) {
                 *sum += i32::from(p) * i32::from(w);
@@ -324,7 +325,7 @@ use {multiply_halves_plain as multiply_halves, second_layer_plain as second_laye
 fn multiply_halves(values: &Hidden, products: &mut [u8]) {
     use std::arch::x86_64::*;
     assert_eq!(products.len(), HIDDEN / 2);
-    const { assert!(HIDDEN % 64 == 0) };
+    const { assert!(HIDDEN.is_multiple_of(64)) };
     // SAFETY: the build has AVX2, and both hold a whole number of vectors. The
     // loads and stores do not need alignment.
     unsafe {
@@ -372,7 +373,7 @@ static SET_BITS: [[u16; 8]; 256] = {
 #[inline]
 fn second_layer(products: &Products, weights: &SecondWeights) -> [i32; SECOND] {
     use std::arch::x86_64::*;
-    const { assert!(HIDDEN % 32 == 0 && SECOND == 16) };
+    const { assert!(HIDDEN.is_multiple_of(32) && SECOND == 16) };
     // SAFETY: the build has AVX2. `Products` is aligned and holds a whole number
     // of vectors, and the weights of four products are two vectors.
     unsafe {

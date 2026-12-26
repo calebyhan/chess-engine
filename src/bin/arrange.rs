@@ -47,7 +47,7 @@ fn main() {
         both * 1_000_000 / any.max(1)
     };
     let work = |order: &[usize]| {
-        let fours = order.chunks_exact(4).map(|four| {
+        let fours = order.as_chunks::<4>().0.iter().map(|four| {
             let any = |i: usize| four.iter().fold(0, |any, &p| any | used[p][i]);
             (0..used[0].len()).map(|i| any(i).count_ones()).sum::<u32>()
         });
