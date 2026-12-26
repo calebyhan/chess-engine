@@ -172,3 +172,8 @@ and tasks 1 to 31 of this run, 1,782,863,879 positions, otherwise as before.
 Run `14462366` on Longleaf has 330,368,302 positions from 3,260,570 games, 32 tasks of 8
 threads for 4 hours, played by the engine at `9c780f1` with the network
 `r3456s-h1536-L-200`, bench 917259, 5,000 nodes per move. Task 32 is held out.
+
+## Data round eight (2026-12-26)
+
+Run `14475834` on Longleaf has 329,534,878 positions from 3,252,799 games, made like round
+seven by the same engine. Task 32 is held out.
