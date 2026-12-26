@@ -5,7 +5,7 @@
 //! Checkpoints go to `data/networks`. The layout must match `src/network.rs`.
 
 use bullet_lib::{
-    game::{inputs::Chess768, outputs::MaterialCount},
+    game::{inputs::ChessBucketsMirrored, outputs::MaterialCount},
     nn::optimiser::AdamW,
     trainer::{
         save::SavedFormat,
@@ -50,7 +50,8 @@ fn main() {
         // Its default limits keep weights within 1.98, so that those of the second
         // layer fit 8 bits.
         .optimiser(AdamW)
-        .inputs(Chess768)
+        // The board is mirrored for a king on files e to h.
+        .inputs(ChessBucketsMirrored::new([0; 32]))
         .output_buckets(MaterialCount::<OUTPUTS>)
         .save_format(&[
             SavedFormat::id("l0w").round().quantise::<i16>(HIDDEN_ONE),

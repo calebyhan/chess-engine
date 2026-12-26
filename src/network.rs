@@ -6,8 +6,12 @@
 //! the products of both sides into the score for the side to move. The weights
 //! of these layers depend on how many pieces are left.
 //!
+//! The board is mirrored when a side's own king is on files e to h, so that the
+//! king is always on the left.
+//!
 //! A move changes only a few inputs, so the hidden layers are updated from
-//! those of the position before instead of being worked out from nothing.
+//! those of the position before instead of being worked out from nothing. The
+//! exception is a king move that changes whether its side sees a mirrored board.
 
 use crate::position::{Position, capture_square, castling_rook};
 use crate::types::{Color, Move, PieceType, Square};
@@ -74,6 +78,13 @@ fn input(color: Color, kind: PieceType, sq: Square) -> Input {
     }
 }
 
+/// Turns the inputs of a side with its king on `king` into those it sees: 7 to
+/// mirror the files, otherwise 0.
+#[inline(always)]
+fn mirror(king: Square) -> u16 {
+    if king.index() % 8 > 3 { 7 } else { 0 }
+}
+
 /// The inputs a move turns on and off. Only castling turns on two.
 #[derive(Clone, Copy, Default)]
 struct Changes {
@@ -119,47 +130,54 @@ impl Accumulator {
 
     /// Worked out from nothing but the position.
     fn new(pos: &Position) -> Accumulator {
-        let mut acc = Accumulator([NETWORK.input_bias; 2]);
-        for color in [Color::White, Color::Black] {
-            for kind in PieceType::ALL {
-                for sq in pos.pieces(color, kind) {
-                    let input = input(color, kind, sq);
-                    for (values, i) in acc.0.iter_mut().zip(input) {
-                        let weights = &NETWORK.input_weights[usize::from(i)];
-                        for (v, w) in values.iter_mut().zip(weights) {
-                            *v += w;
-                        }
-                    }
-                }
-            }
+        let mut acc = Accumulator::ZERO;
+        for side in [Color::White, Color::Black] {
+            acc.refresh(pos, side);
         }
         acc
     }
 
-    /// Sets this to `before` with `changes` applied, in one pass per side.
+    /// Works out one side's half from nothing but the position.
+    fn refresh(&mut self, pos: &Position, side: Color) {
+        let mirror = mirror(pos.king(side));
+        let values = &mut self.0[side.index()];
+        *values = NETWORK.input_bias;
+        for color in [Color::White, Color::Black] {
+            for kind in PieceType::ALL {
+                for sq in pos.pieces(color, kind) {
+                    let input = input(color, kind, sq)[side.index()] ^ mirror;
+                    let weights = &NETWORK.input_weights[usize::from(input)];
+                    for (v, w) in values.iter_mut().zip(weights) {
+                        *v += w;
+                    }
+                }
+            }
+        }
+    }
+
+    /// Sets one side's half to that of `before` with `changes` applied, in one
+    /// pass. `mirror` is how that side sees both.
     #[inline]
-    fn update(&mut self, before: &Accumulator, changes: &Changes) {
-        for side in 0..2 {
-            let weights = |input: Input| &NETWORK.input_weights[usize::from(input[side])];
-            let (new, old) = (&mut self.0[side], &before.0[side]);
-            let (on, off) = (weights(changes.on[0]), weights(changes.off[0]));
-            match (changes.on_count, changes.off_count) {
-                (1, 1) => {
-                    for i in 0..HIDDEN {
-                        new[i] = old[i] + on[i] - off[i];
-                    }
+    fn update(&mut self, before: &Accumulator, changes: &Changes, side: usize, mirror: u16) {
+        let weights = |input: Input| &NETWORK.input_weights[usize::from(input[side] ^ mirror)];
+        let (new, old) = (&mut self.0[side], &before.0[side]);
+        let (on, off) = (weights(changes.on[0]), weights(changes.off[0]));
+        match (changes.on_count, changes.off_count) {
+            (1, 1) => {
+                for i in 0..HIDDEN {
+                    new[i] = old[i] + on[i] - off[i];
                 }
-                (1, 2) => {
-                    let off2 = weights(changes.off[1]);
-                    for i in 0..HIDDEN {
-                        new[i] = old[i] + on[i] - off[i] - off2[i];
-                    }
+            }
+            (1, 2) => {
+                let off2 = weights(changes.off[1]);
+                for i in 0..HIDDEN {
+                    new[i] = old[i] + on[i] - off[i] - off2[i];
                 }
-                _ => {
-                    let (on2, off2) = (weights(changes.on[1]), weights(changes.off[1]));
-                    for i in 0..HIDDEN {
-                        new[i] = old[i] + on[i] - off[i] + on2[i] - off2[i];
-                    }
+            }
+            _ => {
+                let (on2, off2) = (weights(changes.on[1]), weights(changes.off[1]));
+                for i in 0..HIDDEN {
+                    new[i] = old[i] + on[i] - off[i] + on2[i] - off2[i];
                 }
             }
         }
@@ -424,8 +442,10 @@ pub fn evaluate(pos: &Position) -> i32 {
 struct Step {
     acc: Accumulator,
     changes: Changes,
-    /// Whether `acc` has been worked out yet.
-    ready: bool,
+    /// How each side sees the board.
+    mirrors: [u16; 2],
+    /// Which halves of `acc` have been worked out yet.
+    ready: [bool; 2],
     /// The scores already worked out from `acc`, by side to move. Passing the
     /// turn keeps the step but changes the side.
     scores: [Option<i32>; 2],
@@ -446,28 +466,58 @@ impl Evaluator {
         let empty = Step {
             acc: Accumulator::ZERO,
             changes: Changes::default(),
-            ready: false,
+            mirrors: [0; 2],
+            ready: [false; 2],
             scores: [None; 2],
         };
         let mut steps = vec![empty; capacity + 1];
         steps[0].acc = Accumulator::new(pos);
-        steps[0].ready = true;
+        steps[0].mirrors = [Color::White, Color::Black].map(|side| mirror(pos.king(side)));
+        steps[0].ready = [true; 2];
         Evaluator { steps, last: 0 }
     }
 
     /// Call before `m` is played in `pos`.
     #[inline]
     pub fn make(&mut self, pos: &Position, m: Move) {
+        let mut mirrors = self.steps[self.last].mirrors;
+        if pos.piece_on(m.from()) == Some(PieceType::King) {
+            mirrors[pos.side_to_move().index()] = mirror(m.to());
+        }
         self.last += 1;
         let step = &mut self.steps[self.last];
+        step.mirrors = mirrors;
         step.changes = Changes::of(pos, m);
-        step.ready = false;
+        step.ready = [false; 2];
         step.scores = [None; 2];
     }
 
     #[inline]
     pub fn unmake(&mut self) {
         self.last -= 1;
+    }
+
+    /// Works out one side's half for `pos`, reached by the moves made so far.
+    fn bring_up_to_date(&mut self, pos: &Position, color: Color) {
+        let (last, side) = (self.last, color.index());
+        let mirror = self.steps[last].mirrors[side];
+        let mut from = last;
+        while !self.steps[from].ready[side] {
+            from -= 1;
+            // What was worked out for a board seen the other way is of no use.
+            if self.steps[from].mirrors[side] != mirror {
+                self.steps[last].acc.refresh(pos, color);
+                self.steps[last].ready[side] = true;
+                return;
+            }
+        }
+        for i in from + 1..=last {
+            let (before, after) = self.steps.split_at_mut(i);
+            let step = &mut after[0];
+            step.acc
+                .update(&before[i - 1].acc, &step.changes, side, mirror);
+            step.ready[side] = true;
+        }
     }
 
     /// Centipawns for the side to move in `pos`, reached by the moves made so far.
@@ -477,15 +527,8 @@ impl Evaluator {
         if let Some(score) = self.steps[last].scores[side] {
             return score;
         }
-        let mut from = last;
-        while !self.steps[from].ready {
-            from -= 1;
-        }
-        for i in from + 1..=last {
-            let (before, after) = self.steps.split_at_mut(i);
-            let step = &mut after[0];
-            step.acc.update(&before[i - 1].acc, &step.changes);
-            step.ready = true;
+        for color in [Color::White, Color::Black] {
+            self.bring_up_to_date(pos, color);
         }
         let step = &mut self.steps[last];
         let score = step.acc.score(pos);
@@ -507,6 +550,9 @@ mod tests {
             "n1n5/PPPk4/8/8/8/8/4Kppp/5N1N b - - 0 1",
             "8/2p5/3p4/KP5r/1R3p1k/8/4P1P1/8 w - - 0 1",
             "rnbqkbnr/ppp1p1pp/8/3pPp2/8/8/PPPP1PPP/RNBQKBNR w KQkq f6 0 3",
+            // Kings about to be mirrored or not, in either direction.
+            "8/3k4/8/2p5/5P2/8/3K4/8 w - - 0 1",
+            "3r4/4k3/8/2p5/5P2/8/4K3/3R4 b - - 0 1",
         ] {
             let mut pos: Position = fen.parse().unwrap();
             let mut evaluator = Evaluator::new(&pos, 8);
