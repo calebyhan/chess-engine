@@ -172,6 +172,7 @@ Its values were rejected as well.
 | Tell the layered network which pieces are attacked and defended | 2,352, 291 / 335 / 1,726, -6.5 ± 7.1, rejected. Its error is 1.5% lower (0.009008 against 0.009145), but it searches about 22% fewer positions per second |
 | Settings tuned for the layered network | 4,652, 491 / 517 / 3,644, -1.9 ± 4.5, rejected |
 | The layered network, trained half on game results instead of 30% | 4,060, 524 / 550 / 2,986, -2.2 ± 5.3, rejected |
+| The same, 15% on game results | 1,604, 183 / 264 / 1,157, -17.6 ± 8.5, rejected |
 | Store the weights of the hidden layer in 8 bits | 2,286, 226 / 283 / 1,777, -8.7 ± 6.5, rejected. About 5% faster, but halving the scale raises the error from 0.009145 to 0.009179. Trained with weights limited to 127/255 instead, the error is 0.009230 |
 | Do not take scores from the table on the main line | 3,166, 347 / 381 / 2,438, -3.7 ± 5.6, rejected |
 | Reduce quiet moves more where a capture was best | 8,000, 917 / 888 / 6,195, +1.3 ± 3.5, undecided |
