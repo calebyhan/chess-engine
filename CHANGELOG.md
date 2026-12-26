@@ -53,7 +53,41 @@ far ahead. Now it finds that mate at depth 3.
 
 On Longleaf: 10 s plus 0.1 s per move, one thread, 64 MB hash. The machines differ from
 the PC, so this is not quite comparable to earlier ratings. CCRL Blitz ratings read from
-the list of 2026-12-22.
+the list of 2026-12-22 unless noted.
+
+On 2026-12-25 `abc7dd4`, with the network of rounds three to six, played four engines
+under the same conditions, 1,024 games each. Ratings are from the list of that day.
+
+| Opponent | CCRL Blitz | Wins / losses / draws | Elo | Implied rating |
+|---|---|---|---|---|
+| Avalanche 5.0.0 | 3663 | 75 / 229 / 720 | -52.7 ± 11.0 | 3610 |
+| Black Marlin 9.0 | 3590 | 169 / 181 / 674 | -4.1 ± 11.6 | 3586 |
+| akimbo 1.0.0 | 3569 | 175 / 160 / 689 | +5.1 ± 11.6 | 3574 |
+| Carp 3.0.1 | 3525 | 403 / 38 / 583 | +129.5 ± 13.0 | 3655 |
+
+The average is **about 3605**. The four spread over 80, so it could be 50 or more away.
+Avalanche lost six of its games on time. This engine lost none.
+
+A match against Willow 4.0.0.1 (3533) does not count: 399 / 27 / 598, but 119 of the wins
+came from Willow writing promotions as `d7e8Q`, which fastchess takes for an illegal move.
+Elixir 3.0 needs newer system libraries than Longleaf has.
+
+With 4 threads, 64 MB for each side, 768 games each:
+
+| Match | Wins / losses / draws | Elo | With one thread each |
+|---|---|---|---|
+| 4 threads against 1 of the same version | 173 / 10 / 585 | +74.9 ± 10.4 | |
+| Against Black Marlin 9.0, both 4 | 132 / 100 / 536 | +14.5 ± 12.4 | -4.1 ± 11.6 |
+| Against akimbo 1.0.0, both 4 | 111 / 85 / 572 | +11.8 ± 12.4 | +5.1 ± 11.6 |
+| Against Avalanche 5.0.0, both 4 | 47 / 196 / 525 | -68.3 ± 12.3 | -52.7 ± 11.0 |
+
+On average the scores with 4 threads are 3 Elo better than with one, with an error of
+about 10, so extra threads help this engine about as much as they help the others.
+
+The opponents are official Linux builds for AVX2, SHA-256 `0c472702a866...` (Avalanche),
+`980bd51860fc...` (Black Marlin), `879c769035d9...` (akimbo) and `5060bda0458d...` (Carp).
+
+Earlier that day:
 
 | Version | Opponent | CCRL Blitz | Games, wins / losses / draws | Elo | Implied rating |
 |---|---|---|---|---|---|
@@ -62,7 +96,7 @@ the list of 2026-12-22.
 | `4328ddd` | Weiss 2.0 | 3319 | 768, 599 / 15 / 154 | +346.5 ± 26.9 | 3666 |
 
 The two opponents disagree by about 100. The one of nearly equal strength counts for
-more, so the engine stands at **about 3580 on the CCRL Blitz scale**, give or take 100.
+more, so that version stood at **about 3580 on the CCRL Blitz scale**, give or take 100.
 In the first match Black Marlin lost three games on time, by 1 to 5 ms, all on one node.
 Black Marlin is the official Linux build of its release 9.0, SHA-256 `980bd51860fc...`.
 Weiss was built there from its source.
