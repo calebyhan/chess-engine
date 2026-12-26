@@ -171,6 +171,7 @@ Its values were rejected as well.
 | Two small layers after 1,536 hidden values, on the same data | 2,372, 299 / 340 / 1,733, -6.0 ± 7.0, rejected. It passes the test that a queen up scores more than 800, which the layered networks before it failed |
 | Tell the layered network which pieces are attacked and defended | 2,352, 291 / 335 / 1,726, -6.5 ± 7.1, rejected. Its error is 1.5% lower (0.009008 against 0.009145), but it searches about 22% fewer positions per second |
 | Settings tuned for the layered network | 4,652, 491 / 517 / 3,644, -1.9 ± 4.5, rejected |
+| Store the weights of the hidden layer in 8 bits | 2,286, 226 / 283 / 1,777, -8.7 ± 6.5, rejected. About 5% faster, but halving the scale raises the error from 0.009145 to 0.009179. Trained with weights limited to 127/255 instead, the error is 0.009230 |
 
 Accepted, but replaced by a network that combines them before being merged: 1,024 hidden
 values for 120 superbatches instead of 40 (3,202 games, 530 / 445 / 2,227, +9.2 ± 6.4) and
