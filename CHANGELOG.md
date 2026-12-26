@@ -172,6 +172,10 @@ Its values were rejected as well.
 | Tell the layered network which pieces are attacked and defended | 2,352, 291 / 335 / 1,726, -6.5 ± 7.1, rejected. Its error is 1.5% lower (0.009008 against 0.009145), but it searches about 22% fewer positions per second |
 | Settings tuned for the layered network | 4,652, 491 / 517 / 3,644, -1.9 ± 4.5, rejected |
 | Store the weights of the hidden layer in 8 bits | 2,286, 226 / 283 / 1,777, -8.7 ± 6.5, rejected. About 5% faster, but halving the scale raises the error from 0.009145 to 0.009179. Trained with weights limited to 127/255 instead, the error is 0.009230 |
+| Do not take scores from the table on the main line | 3,166, 347 / 381 / 2,438, -3.7 ± 5.6, rejected |
+| Reduce quiet moves more where a capture was best | 8,000, 917 / 888 / 6,195, +1.3 ± 3.5, undecided |
+| Reward a quiet move that leaves no good answer | 8,000, 935 / 890 / 6,175, +2.0 ± 3.4, undecided |
+| Reduce less where the main line has been | 8,000, 848 / 856 / 6,296, -0.3 ± 3.4, rejected |
 
 Accepted, but replaced by a network that combines them before being merged: 1,024 hidden
 values for 120 superbatches instead of 40 (3,202 games, 530 / 445 / 2,227, +9.2 ± 6.4) and
@@ -191,6 +195,11 @@ and no small layers the error was 0.00811 there but 0.009779 on held-out positio
 0.009557 held out, against 0.009145 for the network in the engine. Each position was seen
 about 12 times, so this may be worth another try with several times the data. The code is on
 the branches `not-kept/attack-pairs` and `not-kept/attack-states`.
+
+The network in the engine, trained on round seven as well (`r34567s-h1536-L-200`, 0.8% of the
+positions from uneven games), was not matched. It fails the test that a queen up scores more
+than 800 (-683 with the other side to move). On held-out positions of rounds six and seven its
+error is 0.7% and 0.1% lower, on those of round three 1.8% higher.
 
 ## Phase 7: play on Lichess (2026-12-25)
 
