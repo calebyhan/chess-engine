@@ -163,10 +163,17 @@ rounds, again for 1.5 hours. Its values lost and were not kept.
 | The same on round four data alone, after a speedup | 808, 108 / 163 / 537, -23.7 ± 14.0, rejected. It also failed the test that a queen up scores more than 800 for both sides to move |
 | The same on rounds three and four | 7,848, 1,104 / 996 / 5,748, +4.8 ± 3.8, accepted, but not kept because it fails the same test |
 | The same with 1,024 hidden values, against `cb654e2` | 3,200, 390 / 423 / 2,387, -3.6 ± 5.8, rejected, and it fails the same test |
+| The network in the engine, with 6.4% of positions from games that start with pieces missing | 3,094, 361 / 405 / 2,328, -4.9 ± 5.8, rejected |
+| Two small layers after 1,536 hidden values, on the same data | 2,372, 299 / 340 / 1,733, -6.0 ± 7.0, rejected. It passes the test that a queen up scores more than 800, which the layered networks before it failed |
 
 Accepted, but replaced by a network that combines them before being merged: 1,024 hidden
 values for 120 superbatches instead of 40 (3,202 games, 530 / 445 / 2,227, +9.2 ± 6.4) and
 1,536 for 60 (4,012 games, 644 / 558 / 2,810, +7.4 ± 5.6).
+
+The uneven games were a try at that failed test. In a sample of 438,450 positions of data
+round six, 17 had a side ahead by 8 pawns or more with at least 12 pawns left. In a trial
+of uneven games it was 17%. The generator drops openings beyond a score of 400 and ends a
+game soon after 2,500, so ordinary games hardly ever show such positions.
 
 ## Phase 7: play on Lichess (2026-12-25)
 
