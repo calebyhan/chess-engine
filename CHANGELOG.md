@@ -166,6 +166,7 @@ rounds, again for 1.5 hours. Its values lost and were not kept.
 | The same with 1,024 hidden values, against `cb654e2` | 3,200, 390 / 423 / 2,387, -3.6 ± 5.8, rejected, and it fails the same test |
 | The network in the engine, with 6.4% of positions from games that start with pieces missing | 3,094, 361 / 405 / 2,328, -4.9 ± 5.8, rejected |
 | Two small layers after 1,536 hidden values, on the same data | 2,372, 299 / 340 / 1,733, -6.0 ± 7.0, rejected. It passes the test that a queen up scores more than 800, which the layered networks before it failed |
+| Tell the layered network which pieces are attacked and defended | 2,352, 291 / 335 / 1,726, -6.5 ± 7.1, rejected. Its error is 1.5% lower (0.009008 against 0.009145), but it searches about 22% fewer positions per second |
 
 Accepted, but replaced by a network that combines them before being merged: 1,024 hidden
 values for 120 superbatches instead of 40 (3,202 games, 530 / 445 / 2,227, +9.2 ± 6.4) and
@@ -177,6 +178,14 @@ of uneven games it was 17%. The generator drops openings beyond a score of 400 a
 game soon after 2,500, so ordinary games hardly ever show such positions.
 With 6.4% of such positions the network passed the test but lost its match. With 0.9% it
 passes both.
+
+A network told which piece attacks which, for every pair of pieces, was not matched. It has
+67,408 inputs instead of 768 and learned its training data by heart: with 1,536 hidden values
+and no small layers the error was 0.00811 there but 0.009779 on held-out positions, against
+0.00915 and 0.009358 without the pairs. With 1,024 hidden values and small layers it was
+0.009557 held out, against 0.009145 for the network in the engine. Each position was seen
+about 12 times, so this may be worth another try with several times the data. The code is on
+the branches `not-kept/attack-pairs` and `not-kept/attack-states`.
 
 ## Phase 7: play on Lichess (2026-12-25)
 
