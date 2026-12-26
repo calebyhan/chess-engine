@@ -122,6 +122,9 @@ raised the depths up to which some rules apply.
 The third run, `20261225-113604-f709befa61`, tuned the same numbers for the network of both
 rounds, again for 1.5 hours. Its values lost and were not kept.
 
+The fourth run, `20261226-090511-cad78179d9`, tuned them for the layered network, for 2 hours.
+Its values were rejected as well.
+
 ### Not kept
 
 | Change | Games, wins / losses / draws, Elo |
@@ -167,6 +170,7 @@ rounds, again for 1.5 hours. Its values lost and were not kept.
 | The network in the engine, with 6.4% of positions from games that start with pieces missing | 3,094, 361 / 405 / 2,328, -4.9 ± 5.8, rejected |
 | Two small layers after 1,536 hidden values, on the same data | 2,372, 299 / 340 / 1,733, -6.0 ± 7.0, rejected. It passes the test that a queen up scores more than 800, which the layered networks before it failed |
 | Tell the layered network which pieces are attacked and defended | 2,352, 291 / 335 / 1,726, -6.5 ± 7.1, rejected. Its error is 1.5% lower (0.009008 against 0.009145), but it searches about 22% fewer positions per second |
+| Settings tuned for the layered network | 4,652, 491 / 517 / 3,644, -1.9 ± 4.5, rejected |
 
 Accepted, but replaced by a network that combines them before being merged: 1,024 hidden
 values for 120 superbatches instead of 40 (3,202 games, 530 / 445 / 2,227, +9.2 ± 6.4) and
