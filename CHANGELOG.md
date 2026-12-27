@@ -44,6 +44,7 @@ engines scored -0.2 ± 5.4 over 4,000 games.
 | Two small layers after 1,536 hidden values, 0.9% of the data from games that start with pieces missing | 5,592, 751 / 658 / 4,183, +5.8 ± 4.3, LLR 3.30. Searches about 35% fewer positions per second on the PC | `e28e097` |
 | Mirror the board when the own king is on files e to h, same shape and data | 7,052, 1,110 / 988 / 4,954, +6.0 ± 4.3, LLR 3.75 | `11643e7` |
 | Same network shape, trained on 2.33 billion positions of rounds three to eight, 1.3% from uneven games | 5,598, 782 / 629 / 4,187, +9.5 ± 4.2, LLR 7.19. The same without round three: 5,604, 823 / 729 / 4,052, +5.8 ± 4.5, accepted too, but the better one was taken | `d4031de` |
+| The same, trained for 400 superbatches instead of 200 | 4,018, 607 / 515 / 2,896, +8.0 ± 5.4, LLR 3.63 | `6c28351` |
 
 `4b09db8` still carried the old network by mistake. `8c4543e` puts in the one that was matched.
 The first tuned settings were played against the latter.
@@ -127,6 +128,10 @@ rounds, again for 1.5 hours. Its values lost and were not kept.
 The fourth run, `20261226-090511-cad78179d9`, tuned them for the layered network, for 2 hours.
 Its values were rejected as well.
 
+The fifth run, `20261226-174510-795cbef429`, tuned them for the mirrored network of rounds three
+to eight, for 2 hours. Against `795cbef` its values gained +4.1 ± 3.5, which stops short of a
+decision, so they were not kept.
+
 ### Not kept
 
 | Change | Games, wins / losses / draws, Elo |
@@ -180,6 +185,7 @@ Its values were rejected as well.
 | Reduce quiet moves more where a capture was best | 8,000, 917 / 888 / 6,195, +1.3 ± 3.5, undecided |
 | Reward a quiet move that leaves no good answer | 8,000, 935 / 890 / 6,175, +2.0 ± 3.4, undecided |
 | Reduce less where the main line has been | 8,000, 848 / 856 / 6,296, -0.3 ± 3.4, rejected |
+| Settings tuned for the mirrored network of rounds three to eight | 8,000, 960 / 866 / 6,174, +4.1 ± 3.5, LLR 2.54, undecided |
 
 Accepted, but replaced by a network that combines them before being merged: 1,024 hidden
 values for 120 superbatches instead of 40 (3,202 games, 530 / 445 / 2,227, +9.2 ± 6.4) and

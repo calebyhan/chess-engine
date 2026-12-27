@@ -189,7 +189,7 @@ seven by the same engine. Task 32 is held out.
   32 of run `14399703` 0.008436, before 0.008546, and of run `14462366` 0.008567, before
   0.008556
 
-## r345678s-h1536-LM-200, in the engine (2026-12-26)
+## r345678s-h1536-LM-200 (2026-12-26)
 
 - SHA-256: `13ae287b31c9c9f9cff05a4ce82176d06a828e792b0c48014004d898ab101442` after
   `arrange` with part 0 of task 50 of run `14336014`, `a8bbd8cb2453...` as trained
@@ -201,3 +201,13 @@ seven by the same engine. Task 32 is held out.
 - Error on part 0 of task 50 of run `14336014`: 0.009419, before 0.009121. On part 0 of task
   32 of run `14399703` 0.008263, before 0.008436, and of run `14462366` 0.008271, before
   0.008567
+
+## r345678s-h1536-LM-400, in the engine (2026-12-26)
+
+- SHA-256: `1f46716b5f15e559ff161d8524672b7b44fa0c848de8a40515267b46d24e4329` after
+  `arrange` with part 0 of task 50 of run `14336014`, `9ebc1a8b0eac...` as trained
+- Shape and data: those of `r345678s-h1536-LM-200`
+- Training: on Longleaf, 400 superbatches, otherwise as before
+- Error on part 0 of task 50 of run `14336014`: 0.009322, before 0.009419. On part 0 of task
+  32 of run `14399703` 0.008253, before 0.008263, and of run `14462366` 0.008284, before
+  0.008271
