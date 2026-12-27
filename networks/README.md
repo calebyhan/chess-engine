@@ -202,7 +202,7 @@ seven by the same engine. Task 32 is held out.
   32 of run `14399703` 0.008263, before 0.008436, and of run `14462366` 0.008271, before
   0.008567
 
-## r345678s-h1536-LM-400, in the engine (2026-12-26)
+## r345678s-h1536-LM-400 (2026-12-26)
 
 - SHA-256: `1f46716b5f15e559ff161d8524672b7b44fa0c848de8a40515267b46d24e4329` after
   `arrange` with part 0 of task 50 of run `14336014`, `9ebc1a8b0eac...` as trained
@@ -217,3 +217,16 @@ seven by the same engine. Task 32 is held out.
 Run `14500409` on Longleaf has 414,201,921 positions from 4,092,780 games, 32 tasks of 8
 threads for 4 hours, played by the engine at `795cbef` with the network
 `r345678s-h1536-LM-200`, bench 525452, 5,000 nodes per move. Task 32 is held out.
+
+## r345678s-h1536-LMK-400, in the engine (2026-12-26)
+
+- SHA-256: `71e81851897043c009495aea449a952485e1ad1a18dbd713e20b34f14bedf53f` after
+  `arrange` with part 0 of task 50 of run `14336014`, `5407d3651d21...` as trained
+- Shape: that of `r345678s-h1536-LM-400`, with four sets of input weights. Which one a side
+  uses depends on its own king: on the first rank on files a, b, g and h, on the rest of the
+  first rank, on the second rank, or further up. In training each set is the sum of its own
+  weights and weights that all have in common
+- Data and training: as `r345678s-h1536-LM-400`
+- Error on part 0 of task 50 of run `14336014`: 0.009214, before 0.009322. On part 0 of task
+  32 of run `14399703` 0.008118, before 0.008253, of run `14462366` 0.008105, before 0.008284,
+  and of run `14500409` 0.008620, before 0.008786
