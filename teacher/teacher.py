@@ -83,7 +83,7 @@ class Board(nn.Module):
 
 
 class Block(nn.Module):
-    def __init__(self, dim, heads):
+    def __init__(self, dim, heads, place=16):
         super().__init__()
         self.heads = heads
         self.norm1, self.norm2 = nn.LayerNorm(dim), nn.LayerNorm(dim)
@@ -91,18 +91,16 @@ class Block(nn.Module):
         self.out = nn.Linear(dim, dim, bias=False)
         self.up = nn.Linear(dim, 4 * dim, bias=False)
         self.down = nn.Linear(2 * dim, dim, bias=False)
-        self.place = nn.Parameter(torch.zeros(65 * 65, heads))
-        self.relation = nn.Parameter(torch.zeros(5, heads))
+        # Appended to queries and keys, so that each head can prefer pairs of squares.
+        self.place = nn.Parameter(torch.randn(2, 65, heads, place) * 0.5)
 
-    def forward(self, x, pair, relation):
+    def forward(self, x, place, mask):
         b, n, d = x.shape
         q, k, v = self.qkv(self.norm1(x)).view(b, n, 3, self.heads, -1).permute(2, 0, 3, 1, 4)
-        # Which squares the two stand on, and whether one attacks the other. The
-        # last relation is "not there".
-        away = torch.zeros_like(self.relation)
-        away[4] = -1e4
-        bias = (F.embedding(pair, self.place) + F.embedding(relation, self.relation + away)).permute(0, 3, 1, 2)
-        y = F.scaled_dot_product_attention(q, k, v, attn_mask=bias.to(q.dtype))
+        here, there = (F.embedding(place, w.flatten(1)).view(b, n, self.heads, -1).transpose(1, 2) for w in self.place)
+        q, k = torch.cat([q, here.to(q.dtype)], 3), torch.cat([k, there.to(k.dtype)], 3)
+        v = F.pad(v, (0, k.shape[3] - v.shape[3]))
+        y = F.scaled_dot_product_attention(q, k, v, attn_mask=mask)[..., : d // self.heads]
         x = x + self.out(y.transpose(1, 2).reshape(b, n, d))
         a, g = self.up(self.norm2(x)).chunk(2, 2)
         return x + self.down(a * F.silu(g))
@@ -111,7 +109,7 @@ class Block(nn.Module):
 class Teacher(nn.Module):
     def __init__(self, tokens, dim, layers, heads):
         super().__init__()
-        self.tokens = tokens
+        self.tokens, self.heads = tokens, heads
         self.board = Board()
         self.piece = nn.Embedding(13, dim)
         self.square = nn.Embedding(65, dim)
@@ -149,17 +147,24 @@ class Teacher(nn.Module):
                 n = 64
                 at = torch.arange(64, device=rec.device).expand(b, -1)
                 there = torch.ones_like(at, dtype=torch.bool)
-            relation = attack.int() + 2 * attack.transpose(1, 2).int()
-            relation = torch.where(there[:, None], relation, 4)
-            # The last token stands for the whole position.
-            relation = F.pad(relation, (0, 1, 0, 1))
-            relation[:, n, :n] = torch.where(there, 0, 4)
+            # A quarter of the heads look only at what a piece attacks, a quarter
+            # only at what attacks it, the rest at everything. All see their own
+            # square and the last token, which stands for the whole position.
+            attack = attack & there[:, None]
+            back = attack.transpose(1, 2) & there[:, None]
+            everything = there[:, None].expand(b, n, n)
+            own = torch.eye(n + 1, dtype=torch.bool, device=rec.device)
+            own[:, n] = True
+            views = [F.pad(m, (0, 1, 0, 1)) | own for m in (attack, back, everything)]
+            for m in views:
+                m[:, n, :n] = there
+            quarter = self.heads // 4
+            mask = torch.stack([views[0]] * quarter + [views[1]] * quarter + [views[2]] * (self.heads - 2 * quarter), 1)
             place = F.pad(at, (0, 1), value=64)
-            pair = place[:, :, None] * 65 + place[:, None]
         x = self.piece(board) + self.attacks(rows) + self.attacked(attackers)
         x = F.pad(x, (0, 0, 0, 1)) + self.square(place)
         for block in self.blocks:
-            x = block(x, pair, relation)
+            x = block(x, place, mask)
         return self.head(self.norm(x[:, n])).float()
 
 
@@ -175,7 +180,7 @@ def expected(out):
 
 
 def rooms(tokens):
-    return (12, 20, 32) if tokens == "pieces" else (64,)
+    return (8, 12, 16, 20, 24, 32) if tokens == "pieces" else (64,)
 
 
 def pieces(rec):
@@ -271,7 +276,7 @@ def train(o):
     print(shape, sum(p.numel() for p in net.parameters()), "weights", flush=True)
     reader = Reader(files, o.pool)
     print(len(files), "files,", reader.total, "positions; held out:", *held, flush=True)
-    decay = [p for n, p in net.named_parameters() if p.ndim > 1 and "place" not in n and "relation" not in n]
+    decay = [p for n, p in net.named_parameters() if p.ndim > 1 and "place" not in n]
     others = [p for n, p in net.named_parameters() if not any(p is q for q in decay)]
     groups = [dict(params=decay, weight_decay=0.01), dict(params=others, weight_decay=0.0)]
     opt = torch.optim.AdamW(groups, lr=o.lr, betas=(0.9, 0.98), fused=True)
@@ -329,11 +334,33 @@ def train(o):
     print("finished", flush=True)
 
 
-def load(name):
-    saved = torch.load(f"{name}.pt", map_location="cuda")
-    net = Teacher(**saved["shape"]).cuda()
-    net.load_state_dict(saved["net"])
-    return net
+class Several(nn.Module):
+    """The average opinion of several teachers."""
+
+    def __init__(self, nets):
+        super().__init__()
+        self.nets = nn.ModuleList(nets)
+        self.tokens = nets[0].tokens
+        assert all(net.tokens == self.tokens for net in nets)
+
+    def forward(self, rec, room):
+        opinions = [expected(net(rec, room)) for net in self.nets]
+        s = sum(o[0] for o in opinions) / len(opinions)
+        r = sum(o[1] for o in opinions) / len(opinions)
+        # In the form that `expected` turns back into the same two numbers.
+        s, r = s.clamp(1e-6, 1 - 1e-6), r.clamp(1e-6, 1 - 1e-6)
+        return torch.stack([torch.logit(s), torch.log(1 - r), torch.full_like(r, -1e4), torch.log(r)], 1)
+
+
+def load(names):
+    """One teacher, or several with commas in between."""
+    nets = []
+    for name in names.split(","):
+        saved = torch.load(f"{name}.pt", map_location="cuda")
+        net = Teacher(**saved["shape"]).cuda()
+        net.load_state_dict(saved["net"])
+        nets.append(net)
+    return nets[0] if len(nets) == 1 else Several(nets)
 
 
 @torch.no_grad()
@@ -382,9 +409,31 @@ def rescore_files(o):
     print("finished", seen, flush=True)
 
 
+def speed(o):
+    """Positions per second of training and of prediction, on made-up batches."""
+    torch.set_float32_matmul_precision("high")
+    net = Teacher(o.tokens, o.dim, o.layers, o.heads).cuda()
+    rec = load_file(o.files[0])[:: 4]
+    for room in rooms(o.tokens):
+        part = rec[pieces(rec) <= room]
+        part = part.repeat(o.batch // len(part) + 1, 1)[: o.batch]
+        run = torch.compile(net)
+        for learn in (True, False):
+            for n in range(35):
+                if n == 5:
+                    torch.cuda.synchronize()
+                    begin = time.time()
+                with torch.autocast("cuda", dtype=torch.bfloat16), torch.set_grad_enabled(learn):
+                    out = run(part, room)
+                if learn:
+                    out.square().mean().backward()
+            torch.cuda.synchronize()
+            print(o.tokens, o.dim, o.layers, room, "training" if learn else "predicting", f"{30 * o.batch / (time.time() - begin):.0f}/s", flush=True)
+
+
 if __name__ == "__main__":
     a = argparse.ArgumentParser()
-    a.add_argument("what", choices=["train", "test", "rescore"])
+    a.add_argument("what", choices=["train", "test", "rescore", "speed"])
     a.add_argument("name")
     a.add_argument("files", nargs="*")
     a.add_argument("--data", nargs="*", default=[])
@@ -404,6 +453,8 @@ if __name__ == "__main__":
     o.done, o.recent, o.tested = 0, 0, time.time()
     if o.what == "train":
         train(o)
+    elif o.what == "speed":
+        speed(o)
     elif o.what == "rescore":
         rescore_files(o)
     else:
