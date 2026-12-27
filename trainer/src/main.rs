@@ -44,6 +44,26 @@ fn by_set(weights: &[f32], outputs: usize) -> Vec<f32> {
     to
 }
 
+/// The weights of pairs, limited to 8 bits and as the engine keeps them: of every 32,
+/// number i of the first 16 with its highest bit flipped, then number i of the last 16.
+fn packed(weights: &[f32]) -> Vec<f32> {
+    let one = f32::from(HIDDEN_ONE);
+    let whole = |w: f32| (w * one).round().clamp(-127.0, 127.0);
+    let mut to = Vec::with_capacity(weights.len());
+    for group in weights.as_chunks::<32>().0 {
+        for i in 0..16 {
+            let (lower, upper) = (whole(group[i]), whole(group[16 + i]));
+            let flipped = if lower < 0.0 {
+                lower + 128.0
+            } else {
+                lower - 128.0
+            };
+            to.extend([flipped / one, upper / one]);
+        }
+    }
+    to
+}
+
 /// Random weights for the pieces by king area, large enough for about 32 of them at a
 /// time. Zero for what the areas have in common and for the pairs, so that pairs seldom
 /// seen do not stay random.
@@ -88,7 +108,7 @@ fn main() {
                     let pairs = &w[PAIRS_FROM * hidden..];
                     let beyond = pairs.iter().filter(|w| w.abs() > limit).count();
                     println!("{beyond} of {} pair weights clipped", pairs.len());
-                    pairs.iter().map(|w| w.clamp(-limit, limit)).collect()
+                    packed(pairs)
                 })
                 .round()
                 .quantise::<i8>(HIDDEN_ONE),
