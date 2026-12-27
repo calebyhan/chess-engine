@@ -230,3 +230,25 @@ threads for 4 hours, played by the engine at `795cbef` with the network
 - Error on part 0 of task 50 of run `14336014`: 0.009214, before 0.009322. On part 0 of task
   32 of run `14399703` 0.008118, before 0.008253, of run `14462366` 0.008105, before 0.008284,
   and of run `14500409` 0.008620, before 0.008786
+
+## Data rounds ten and eleven (2026-12-27)
+
+Both on Longleaf, 32 tasks of 8 threads, 5,000 nodes per move, task 32 held out. No network
+has been trained on them yet.
+
+- Run `14511645`: 362,460,623 positions from 3,563,382 games in 4 hours, played by the engine
+  at `9e877c8` with the network `r345678s-h1536-LM-400`, bench 975579
+- Run `14520098`: 142,137,850 positions from 1,396,243 games in 1.5 hours, played by the engine
+  at `b5fafb0` with the network `r345678s-h1536-LMK-400`, bench 1206699
+
+## r3456789s-h1536-LMK-400, not in the engine (2026-12-27)
+
+- SHA-256: `8c89a6af61dfe264174dd503490855996f1addbb0e1c77678e99622392216204` after
+  `arrange` with part 0 of task 50 of run `14336014`, `1e52689f29b9...` as trained
+- Shape and training: those of `r345678s-h1536-LMK-400`
+- Data: 2,734,382,413 positions of rounds three to nine
+- Error on part 0 of task 50 of run `14336014`: 0.009322, against 0.009214 for the network in
+  the engine. On part 0 of task 32 of run `14399703` 0.008023, against 0.008118, of run
+  `14462366` 0.007982, against 0.008105, of run `14500409` 0.008415, against 0.008620, and of
+  run `14511645` 0.008451, against 0.008622
+- Its match was stopped early, see `CHANGELOG.md`

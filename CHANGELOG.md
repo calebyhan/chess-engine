@@ -227,6 +227,21 @@ matched. It saw each position about 34 times and began to learn them by heart: o
 positions of rounds six, seven and nine its error is 1.6% to 1.7% higher, on those of round
 three the same. Longer training needs more data first.
 
+### Stopped here (2026-12-27)
+
+Work stopped with nothing half-merged: `main` holds only changes that passed. Open at that
+moment, and where to pick each one up:
+
+- The king-area network trained with round nine added, branch `stopped/r3456789s-kings`: its
+  match was stopped after 1,592 games, 206 / 230 / 1,156, -5.2 ± 8.8, LLR -1.99. That decides
+  nothing, so it is not in the engine. Its error is lower on four of five held-out sets
+- The same with eight king areas, code on `p20-kings-8` (older than `d78b08e`): training
+  stopped after 330 of 400 superbatches
+- Tuning run `20261227-015804-b5fafb0efd`, meant to fit the settings to the king-area
+  network: stopped after about 10 of 120 minutes, not used
+- Self-play rounds ten and eleven are complete, but no network has been trained on them yet
+- The rating of about 3605 was measured before the layered network and everything after it
+
 ## Phase 7: play on Lichess (2026-12-25)
 
 The engine connects through lichess-bot 2026.12.22.1 (`3049dc9`, AGPL 3.0, used
