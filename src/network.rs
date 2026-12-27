@@ -12,8 +12,10 @@
 //!
 //! A move changes only a few inputs, so the hidden layers are updated from
 //! those of the position before instead of being worked out from nothing. The
-//! exception is a king move that changes how its side sees the board.
+//! exception is a king move that changes how its side sees the board. Then they are
+//! updated from the last position that this side saw in the same way.
 
+use crate::bitboard::Bitboard;
 use crate::position::{Position, capture_square, castling_rook};
 use crate::types::{Color, Move, PieceType, Square};
 
@@ -66,6 +68,47 @@ static NETWORK: Network = unsafe { std::mem::transmute(*include_bytes!("../netwo
 #[repr(align(64))]
 struct Accumulator([Hidden; 2]);
 
+/// The last hidden layer worked out for a side and a view, and the pieces it is
+/// for. The next position seen that way tends to have most of them.
+#[derive(Clone)]
+#[repr(align(64))]
+struct Latest {
+    values: Hidden,
+    pieces: [[Bitboard; 6]; 2],
+}
+
+impl Latest {
+    /// For an empty board.
+    fn new() -> Latest {
+        Latest {
+            values: NETWORK.input_bias,
+            pieces: [[Bitboard(0); 6]; 2],
+        }
+    }
+
+    /// Turns on and off what differs from `pos`.
+    fn bring_to(&mut self, pos: &Position, side: Color, view: View) {
+        for color in [Color::White, Color::Black] {
+            for kind in PieceType::ALL {
+                let old = &mut self.pieces[color.index()][kind.index()];
+                let new = pos.pieces(color, kind);
+                let weights = |sq| view.weights(input(color, kind, sq), side.index());
+                for sq in Bitboard(new.0 & !old.0) {
+                    for (v, w) in self.values.iter_mut().zip(weights(sq)) {
+                        *v += w;
+                    }
+                }
+                for sq in Bitboard(old.0 & !new.0) {
+                    for (v, w) in self.values.iter_mut().zip(weights(sq)) {
+                        *v -= w;
+                    }
+                }
+                *old = new;
+            }
+        }
+    }
+}
+
 /// One input, numbered for White and for Black.
 type Input = [u16; 2];
 
@@ -91,6 +134,12 @@ struct View {
 }
 
 impl View {
+    const COUNT: usize = 2 * KING_AREAS;
+
+    fn index(self) -> usize {
+        usize::from(self.area) * 2 + usize::from(self.mirror != 0)
+    }
+
     /// For the side with its king on `king`.
     #[inline(always)]
     fn new(side: Color, king: Square) -> View {
@@ -163,28 +212,11 @@ impl Accumulator {
 
     /// Worked out from nothing but the position.
     fn new(pos: &Position) -> Accumulator {
-        let mut acc = Accumulator::ZERO;
-        for side in [Color::White, Color::Black] {
-            acc.refresh(pos, side);
-        }
-        acc
-    }
-
-    /// Works out one side's half from nothing but the position.
-    fn refresh(&mut self, pos: &Position, side: Color) {
-        let view = View::new(side, pos.king(side));
-        let values = &mut self.0[side.index()];
-        *values = NETWORK.input_bias;
-        for color in [Color::White, Color::Black] {
-            for kind in PieceType::ALL {
-                for sq in pos.pieces(color, kind) {
-                    let weights = view.weights(input(color, kind, sq), side.index());
-                    for (v, w) in values.iter_mut().zip(weights) {
-                        *v += w;
-                    }
-                }
-            }
-        }
+        Accumulator([Color::White, Color::Black].map(|side| {
+            let mut empty = Latest::new();
+            empty.bring_to(pos, side, View::new(side, pos.king(side)));
+            empty.values
+        }))
     }
 
     /// Sets one side's half to that of `before` with `changes` applied, in one
@@ -491,6 +523,8 @@ pub struct Evaluator {
     /// layer for every move takes time.
     steps: Vec<Step>,
     last: usize,
+    /// By side and view.
+    latest: Vec<Latest>,
 }
 
 impl Evaluator {
@@ -507,7 +541,11 @@ impl Evaluator {
         steps[0].acc = Accumulator::new(pos);
         steps[0].views = [Color::White, Color::Black].map(|side| View::new(side, pos.king(side)));
         steps[0].ready = [true; 2];
-        Evaluator { steps, last: 0 }
+        Evaluator {
+            steps,
+            last: 0,
+            latest: vec![Latest::new(); 2 * View::COUNT],
+        }
     }
 
     /// Call before `m` is played in `pos`.
@@ -540,7 +578,9 @@ impl Evaluator {
             from -= 1;
             // What was worked out for a board seen in another way is of no use.
             if self.steps[from].views[side] != view {
-                self.steps[last].acc.refresh(pos, color);
+                let latest = &mut self.latest[side * View::COUNT + view.index()];
+                latest.bring_to(pos, color, view);
+                self.steps[last].acc.0[side] = latest.values;
                 self.steps[last].ready[side] = true;
                 return;
             }
