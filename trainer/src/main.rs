@@ -4,10 +4,13 @@
 //!
 //! Checkpoints go to `data/networks`. The layout must match `src/network.rs`.
 
+mod inputs;
+
+use bullet_compiler::tensor::TValue;
 use bullet_lib::{
-    game::{inputs::ChessBucketsMirrored, outputs::MaterialCount},
+    game::{inputs::SparseInputType, outputs::MaterialCount},
     nn::{
-        InitSettings, Shape,
+        Affine, InitSettings,
         optimiser::{AdamW, AdamWParams},
     },
     trainer::{
@@ -17,17 +20,10 @@ use bullet_lib::{
     },
     value::{ValueTrainerBuilder, loader::DirectSequentialDataLoader},
 };
+use inputs::{Inputs, PAIRS_FROM, PIECES};
 
 /// Sets of weights after the hidden layer, chosen by the number of pieces left.
 const OUTPUTS: usize = 8;
-/// Which set of input weights to use for a king on files a to d, rank by rank.
-const KING_AREA: [usize; 32] = {
-    let mut areas = [3; 32];
-    (areas[0], areas[1], areas[2], areas[3]) = (0, 0, 1, 1);
-    (areas[4], areas[5], areas[6], areas[7]) = (2, 2, 2, 2);
-    areas
-};
-const KING_AREAS: usize = 4;
 const SCALE: f32 = 400.0;
 const HIDDEN_ONE: i16 = 255;
 const SECOND_ONE: i16 = 64;
@@ -48,6 +44,27 @@ fn by_set(weights: &[f32], outputs: usize) -> Vec<f32> {
     to
 }
 
+/// Random weights for the pieces by king area, large enough for about 32 of them at a
+/// time. Zero for what the areas have in common and for the pairs, so that pairs seldom
+/// seen do not stay random.
+fn starting_weights(hidden: usize) -> Vec<f32> {
+    let mut state = 1u64;
+    let mut random = || {
+        state = state.wrapping_add(0x9e37_79b9_7f4a_7c15);
+        let mut z = state;
+        z = (z ^ (z >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
+        z = (z ^ (z >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
+        ((z ^ (z >> 31)) >> 11) as f64 / (1u64 << 53) as f64
+    };
+    let mut weights = vec![0.0; Inputs.num_inputs() * hidden];
+    for w in &mut weights[PIECES * hidden..PAIRS_FROM * hidden] {
+        // Normally distributed, with a variance of 2 / 32.
+        let size = (-2.0 * (1.0 - random()).ln()).sqrt();
+        *w = (0.25 * size * (std::f64::consts::TAU * random()).cos()) as f32;
+    }
+    weights
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let [name, hidden, superbatches, data] = &args[..] else {
@@ -61,15 +78,26 @@ fn main() {
         // Its default limits keep weights within 1.98, so that those of the second
         // layer fit 8 bits.
         .optimiser(AdamW)
-        // The board is mirrored for a king on files e to h.
-        .inputs(ChessBucketsMirrored::new(KING_AREA))
+        .inputs(Inputs)
         .output_buckets(MaterialCount::<OUTPUTS>)
         .save_format(&[
+            // There are so many pairs that their weights are kept in 8 bits.
+            SavedFormat::id("l0w")
+                .transform(move |_, w| {
+                    let limit = 127.0 / f32::from(HIDDEN_ONE);
+                    let pairs = &w[PAIRS_FROM * hidden..];
+                    let beyond = pairs.iter().filter(|w| w.abs() > limit).count();
+                    println!("{beyond} of {} pair weights clipped", pairs.len());
+                    pairs.iter().map(|w| w.clamp(-limit, limit)).collect()
+                })
+                .round()
+                .quantise::<i8>(HIDDEN_ONE),
             // What all areas have in common is added to each.
             SavedFormat::id("l0w")
-                .transform(|store, w| {
-                    let common = store.get("common").values.f32().repeat(KING_AREAS);
-                    w.iter().zip(common).map(|(a, b)| a + b).collect()
+                .transform(move |_, w| {
+                    let (common, areas) = w[..PAIRS_FROM * hidden].split_at(PIECES * hidden);
+                    let common = common.iter().cycle();
+                    areas.iter().zip(common).map(|(a, b)| a + b).collect()
                 })
                 .round()
                 .quantise::<i16>(HIDDEN_ONE),
@@ -101,11 +129,11 @@ fn main() {
         ])
         .loss_fn(|output, target| output.sigmoid().squared_error(target))
         .build(|builder, own_inputs, other_inputs, outputs| {
-            let common = Shape::new(hidden, 768);
-            let common = builder.new_weights("common", common, InitSettings::Zeroed);
-            let mut layer = builder.new_affine("l0", 768 * KING_AREAS, hidden);
-            layer.init_with_effective_input_size(32);
-            layer.weights = layer.weights + common.repeat(KING_AREAS);
+            let start = InitSettings::Custom(TValue::F32(starting_weights(hidden)));
+            let layer = Affine {
+                weights: builder.new_weights("l0w", (hidden, Inputs.num_inputs()), start),
+                bias: builder.new_weights("l0b", (hidden, 1), InitSettings::Zeroed),
+            };
             let second = builder.new_affine("l1", hidden, OUTPUTS * SECOND);
             let third = builder.new_affine("l2", SECOND, OUTPUTS * THIRD);
             let output = builder.new_affine("l3", THIRD, OUTPUTS);
@@ -120,14 +148,13 @@ fn main() {
             let x = third.forward(x).select(outputs).screlu();
             output.forward(x).select(outputs)
         });
-    // The two are added up, so each may be only half as large.
+    // Two piece weights are added up, so each may be only half as large.
     let limits = AdamWParams {
         max_weight: 0.99,
         min_weight: -0.99,
         ..Default::default()
     };
     trainer.optimiser.set_params_for_weight("l0w", limits);
-    trainer.optimiser.set_params_for_weight("common", limits);
 
     let schedule = TrainingSchedule {
         net_id: name.clone(),
@@ -153,7 +180,7 @@ fn main() {
         save_rate: 10,
     };
     let settings = LocalSettings {
-        threads: 4,
+        threads: 7,
         test_set: None,
         output_directory: "data/networks",
         batch_queue_size: 64,

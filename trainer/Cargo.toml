@@ -8,5 +8,7 @@ publish = false
 
 [dependencies]
 bullet_lib = { git = "https://github.com/jw1912/bullet", rev = "d8a6bee2654fa47c2ac826a5562d72287d703016", features = ["cuda"] }
+# For setting the starting weights, from the same place.
+bullet-compiler = { git = "https://github.com/jw1912/bullet", rev = "d8a6bee2654fa47c2ac826a5562d72287d703016" }
 
 [workspace]
