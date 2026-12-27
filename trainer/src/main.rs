@@ -141,7 +141,10 @@ fn main() {
         },
         // How far the target leans towards the game's result, away from the
         // search score.
-        wdl_scheduler: wdl::ConstantWDL { value: 0.3 },
+        // 0 for positions that the teacher scored: its scores hold the result.
+        wdl_scheduler: wdl::ConstantWDL {
+            value: std::env::var("RESULT_SHARE").map_or(0.3, |s| s.parse().unwrap()),
+        },
         lr_scheduler: lr::CosineDecayLR {
             initial_lr: 0.001,
             final_lr: 0.000_01,
