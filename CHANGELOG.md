@@ -242,6 +242,24 @@ moment, and where to pick each one up:
 - Self-play rounds ten and eleven are complete, but no network has been trained on them yet
 - The rating of about 3605 was measured before the layered network and everything after it
 
+### A teacher network (2026-12-27)
+
+A transformer that reads one token per piece (`teacher/`) was trained on 3.23 billion
+positions of rounds three to eleven for seven hours, then scored all of them again. Its errors on held-out positions
+of rounds five to eleven are 11% to 13% below those of the network in the engine, on round three 3%. A larger
+one came out worse, and the average of the two only 1% better at more than twice the time.
+The new score is 70% the teacher's score and 30% the result it expects.
+
+| Network, the engine's shape and 400 superbatches, against `8fcae4f` | Games, wins / losses / draws, Elo |
+|---|---|
+| Trained on the teacher's scores | 1,602, 201 / 278 / 1,123, -16.7 ± 8.9, rejected |
+| Trained on the same positions with their own scores and results | 1,586, 195 / 238 / 1,153, -9.4 ± 8.5, rejected. It also fails the test that a queen up scores more than 800 (-573 with the other side to move) |
+
+So the new scores did not help. On five of six held-out sets the first network's error is 0.3% to 2.3% below that of the
+network in the engine, and still it is weaker. The size of its scores is not the reason: up to 400
+it differs by 2%. Whether the shape is what limits it now is a guess. Branches
+`not-kept/teacher-scores` and `not-kept/rounds-3-to-11`.
+
 ## Phase 7: play on Lichess (2026-12-25)
 
 The engine connects through lichess-bot 2026.12.22.1 (`3049dc9`, AGPL 3.0, used

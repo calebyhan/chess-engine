@@ -252,3 +252,27 @@ has been trained on them yet.
   `14462366` 0.007982, against 0.008105, of run `14500409` 0.008415, against 0.008620, and of
   run `14511645` 0.008451, against 0.008622
 - Its match was stopped early, see `CHANGELOG.md`
+
+## teacher-LMK and same-LMK, not in the engine (2026-12-27)
+
+- SHA-256 after `arrange` with part 0 of task 50 of run `14336014`:
+  - `teacher-LMK`: `c3810d010130c47f173a93237f5759aaf32e2437682019195e34c048724d1a29`,
+    `add5ce0483a6...` as trained
+  - `same-LMK`: `0f0f54b5511563944dfb29feb46503e6ac6adafe27ae190b24760de2854eb19c`,
+    `ce74620efdde...` as trained
+- Shape: that of `r345678s-h1536-LMK-400`, 400 superbatches
+- Data: 3,227,879,698 positions of rounds three to eleven, the folders listed in
+  `teacher/runs.sh`. `same-LMK` learnt their own scores and results. `teacher-LMK` learnt the
+  scores of the teacher `p256-420` alone (`RESULT_SHARE=0`), made by `teacher/rescore.sbatch`
+- Teacher `p256-420`: 256 values per piece, 8 layers, trained on the same positions for seven
+  hours on one L40S by `teacher/teacher.sbatch`
+- Error on part 0 of the held-out tasks, against 70% search score and 30% result:
+
+| Run | In the engine | `teacher-LMK` | `same-LMK` | The teacher |
+|---|---|---|---|---|
+| `14336014` | 0.009214 | 0.009543 | 0.009628 | 0.008919 |
+| `14399703` | 0.008118 | 0.008061 | 0.008175 | 0.007181 |
+| `14462366` | 0.008105 | 0.008002 | 0.008151 | 0.007097 |
+| `14500409` | 0.008620 | 0.008428 | 0.008566 | 0.007485 |
+| `14511645` | 0.008622 | 0.008424 | 0.008563 | 0.007479 |
+| `14520098` | 0.008488 | 0.008465 | 0.008582 | 0.007462 |
