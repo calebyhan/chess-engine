@@ -211,3 +211,9 @@ seven by the same engine. Task 32 is held out.
 - Error on part 0 of task 50 of run `14336014`: 0.009322, before 0.009419. On part 0 of task
   32 of run `14399703` 0.008253, before 0.008263, and of run `14462366` 0.008284, before
   0.008271
+
+## Data round nine (2026-12-26)
+
+Run `14500409` on Longleaf has 414,201,921 positions from 4,092,780 games, 32 tasks of 8
+threads for 4 hours, played by the engine at `795cbef` with the network
+`r345678s-h1536-LM-200`, bench 525452, 5,000 nodes per move. Task 32 is held out.
