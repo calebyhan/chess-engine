@@ -192,6 +192,7 @@ decision, so they were not kept.
 | Reduce late quiet checks too, by a ply less | 5,598, 650 / 667 / 4,281, -1.1 ± 4.2, rejected |
 | Return a score between the bound and the guess when far ahead | 8,000, 939 / 871 / 6,190, +3.0 ± 3.4, undecided |
 | Reduce quiet moves from the third move on instead of the fourth | 8,000, 924 / 912 / 6,164, +0.5 ± 3.5, undecided |
+| Reduce late quiet moves out of check too, by a ply less | 6,096, 613 / 625 / 4,858, -0.7 ± 3.7, rejected |
 
 Accepted, but replaced by a network that combines them before being merged: 1,024 hidden
 values for 120 superbatches instead of 40 (3,202 games, 530 / 445 / 2,227, +9.2 ± 6.4) and
@@ -219,6 +220,11 @@ error is 0.7% and 0.1% lower, on those of round three 1.8% higher.
 Trained for 400 superbatches its error is 1.2% and 0.4% lower there, but it fails the same test
 (-608). Matched only to learn from it, it was rejected: 4,802 games, 610 / 644 / 3,548,
 -2.5 ± 4.8. So a slightly lower error on such positions does not make the engine stronger.
+
+`r345678s-h1536-LM-800`, the mirrored network trained for 800 superbatches instead of 400, was not
+matched. It saw each position about 34 times and began to learn them by heart: on held-out
+positions of rounds six, seven and nine its error is 1.6% to 1.7% higher, on those of round
+three the same. Longer training needs more data first.
 
 ## Phase 7: play on Lichess (2026-12-25)
 
