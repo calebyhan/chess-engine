@@ -6,7 +6,10 @@
 
 use bullet_lib::{
     game::{inputs::ChessBucketsMirrored, outputs::MaterialCount},
-    nn::optimiser::AdamW,
+    nn::{
+        InitSettings, Shape,
+        optimiser::{AdamW, AdamWParams},
+    },
     trainer::{
         save::SavedFormat,
         schedule::{TrainingSchedule, TrainingSteps, lr, wdl},
@@ -17,6 +20,14 @@ use bullet_lib::{
 
 /// Sets of weights after the hidden layer, chosen by the number of pieces left.
 const OUTPUTS: usize = 8;
+/// Which set of input weights to use for a king on files a to d, rank by rank.
+const KING_AREA: [usize; 32] = {
+    let mut areas = [3; 32];
+    (areas[0], areas[1], areas[2], areas[3]) = (0, 0, 1, 1);
+    (areas[4], areas[5], areas[6], areas[7]) = (2, 2, 2, 2);
+    areas
+};
+const KING_AREAS: usize = 4;
 const SCALE: f32 = 400.0;
 const HIDDEN_ONE: i16 = 255;
 const SECOND_ONE: i16 = 64;
@@ -51,10 +62,17 @@ fn main() {
         // layer fit 8 bits.
         .optimiser(AdamW)
         // The board is mirrored for a king on files e to h.
-        .inputs(ChessBucketsMirrored::new([0; 32]))
+        .inputs(ChessBucketsMirrored::new(KING_AREA))
         .output_buckets(MaterialCount::<OUTPUTS>)
         .save_format(&[
-            SavedFormat::id("l0w").round().quantise::<i16>(HIDDEN_ONE),
+            // What all areas have in common is added to each.
+            SavedFormat::id("l0w")
+                .transform(|store, w| {
+                    let common = store.get("common").values.f32().repeat(KING_AREAS);
+                    w.iter().zip(common).map(|(a, b)| a + b).collect()
+                })
+                .round()
+                .quantise::<i16>(HIDDEN_ONE),
             SavedFormat::id("l0b").round().quantise::<i16>(HIDDEN_ONE),
             // By set, four inputs, output and input, as the engine multiplies them.
             SavedFormat::id("l1w")
@@ -83,8 +101,11 @@ fn main() {
         ])
         .loss_fn(|output, target| output.sigmoid().squared_error(target))
         .build(|builder, own_inputs, other_inputs, outputs| {
-            let mut layer = builder.new_affine("l0", 768, hidden);
+            let common = Shape::new(hidden, 768);
+            let common = builder.new_weights("common", common, InitSettings::Zeroed);
+            let mut layer = builder.new_affine("l0", 768 * KING_AREAS, hidden);
             layer.init_with_effective_input_size(32);
+            layer.weights = layer.weights + common.repeat(KING_AREAS);
             let second = builder.new_affine("l1", hidden, OUTPUTS * SECOND);
             let third = builder.new_affine("l2", SECOND, OUTPUTS * THIRD);
             let output = builder.new_affine("l3", THIRD, OUTPUTS);
@@ -99,6 +120,14 @@ fn main() {
             let x = third.forward(x).select(outputs).screlu();
             output.forward(x).select(outputs)
         });
+    // The two are added up, so each may be only half as large.
+    let limits = AdamWParams {
+        max_weight: 0.99,
+        min_weight: -0.99,
+        ..Default::default()
+    };
+    trainer.optimiser.set_params_for_weight("l0w", limits);
+    trainer.optimiser.set_params_for_weight("common", limits);
 
     let schedule = TrainingSchedule {
         net_id: name.clone(),
