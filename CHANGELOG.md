@@ -47,6 +47,7 @@ engines scored -0.2 ± 5.4 over 4,000 games.
 | The same, trained for 400 superbatches instead of 200 | 4,018, 607 / 515 / 2,896, +8.0 ± 5.4, LLR 3.63 | `6c28351` |
 | Four sets of input weights, by where the own king is, trained on the same data for as long | 3,112, 435 / 346 / 2,331, +9.9 ± 5.7, LLR 4.16. Searches about 9% fewer positions per second | `9461306`, `2700e60` |
 | Update the hidden layer from the last one seen the same way instead of from nothing | Same bench, about 5% faster | `7567058` |
+| Reduce less where the evaluation needs a large correction | 6,408, 720 / 624 / 5,064, +5.2 ± 3.7, LLR 3.73 | `d78b08e` |
 
 `4b09db8` still carried the old network by mistake. `8c4543e` puts in the one that was matched.
 The first tuned settings were played against the latter.
