@@ -8,7 +8,7 @@
 #SBATCH --no-requeue
 #SBATCH --output=%x-%A_%a.log
 # Gives the positions of the training runs the teacher's scores, one share for each task:
-# sbatch --array=0-1 -t 240 --export=ALL,TEACHER=name,OUT=../chess-data/rescored rescore.sbatch
+# sbatch --array=0-1 -t 360 --export=ALL,TEACHER=name,OUT=../chess-data/rescored rescore.sbatch
 set -euo pipefail
 module load python/3.12.4
 source ./runs.sh
