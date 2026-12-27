@@ -386,6 +386,13 @@ impl Searcher<'_> {
     /// Centipawns for the side to move.
     #[inline]
     fn evaluate(&mut self, ply: usize) -> i32 {
+        let (eval, correction) = self.evaluate_parts(ply);
+        eval + correction
+    }
+
+    /// What the network says, and how much to correct it.
+    #[inline]
+    fn evaluate_parts(&mut self, ply: usize) -> (i32, i32) {
         // Transpositions and repeated searches ask for the same positions again.
         let hash = self.game.position().hash();
         let slot = &mut self.memory.evals[hash as usize % EVALS];
@@ -397,7 +404,7 @@ impl Searcher<'_> {
             eval
         };
         if self.limits.full_width {
-            return eval;
+            return (eval, 0);
         }
         let side = self.game.position().side_to_move().index();
         let sum: i32 = self
@@ -409,7 +416,8 @@ impl Searcher<'_> {
         let line = self
             .last_two_moves(ply)
             .map_or(0, |(a, b)| i32::from(self.memory.line_corrections[a][b]));
-        eval + (sum + line) * correction_weight() / (128 * CORRECTION_UNIT)
+        let correction = (sum + line) * correction_weight() / (128 * CORRECTION_UNIT);
+        (eval, correction)
     }
 
     #[inline(always)]
@@ -683,10 +691,13 @@ impl Searcher<'_> {
 
         // Whether things have got better since our last move. If so, be readier
         // to believe a high score.
+        let mut unsure = 0;
         self.evals[ply] = if in_check {
             None
         } else {
-            Some(self.evaluate(ply))
+            let (eval, correction) = self.evaluate_parts(ply);
+            unsure = correction.abs();
+            Some(eval + correction)
         };
         let improving = match self.evals[ply] {
             Some(now) if ply >= 2 => self.evals[ply - 2].is_some_and(|before| now > before),
@@ -881,7 +892,9 @@ impl Searcher<'_> {
                         let take = late_move_reduction(depth, i, beta - original_alpha > 1)
                             + i32::from(refute) * reduce_refute()
                             - quiet_rank * reduce_history() / 1024
-                            + i32::from(!improving) * reduce_falling();
+                            + i32::from(!improving) * reduce_falling()
+                            // Where the evaluation is often wrong, look closer.
+                            - unsure * 12;
                         (take / 1024).clamp(0, depth as i32 - 2) as u32
                     }
                 } else {
