@@ -894,7 +894,7 @@ impl Searcher<'_> {
                             - quiet_rank * reduce_history() / 1024
                             + i32::from(!improving) * reduce_falling()
                             // Where the evaluation is often wrong, look closer.
-                            - unsure * 12;
+                            - unsure * reduce_unsure();
                         (take / 1024).clamp(0, depth as i32 - 2) as u32
                     }
                 } else {

@@ -80,6 +80,7 @@ parameters! {
     reduce_wide = 907 in 0..2048;
     reduce_refute = 1668 in 0..2500;
     reduce_history = 205 in 20..350;
+    reduce_unsure = 12 in 0..60;
     /// How much worse all others must be to look deeper after a move, in 64ths
     /// for each ply left, and how much more to look deeper still.
     singular_margin = 55 in 16..192;
