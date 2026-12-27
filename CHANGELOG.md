@@ -187,6 +187,9 @@ decision, so they were not kept.
 | Reduce less where the main line has been | 8,000, 848 / 856 / 6,296, -0.3 ± 3.4, rejected |
 | Settings tuned for the mirrored network of rounds three to eight | 8,000, 960 / 866 / 6,174, +4.1 ± 3.5, LLR 2.54, undecided |
 | The same settings with the network trained for 400 superbatches | 8,000, 954 / 922 / 6,124, +1.4 ± 3.5, undecided |
+| Reduce late quiet checks too, by a ply less | 5,598, 650 / 667 / 4,281, -1.1 ± 4.2, rejected |
+| Return a score between the bound and the guess when far ahead | 8,000, 939 / 871 / 6,190, +3.0 ± 3.4, undecided |
+| Reduce quiet moves from the third move on instead of the fourth | 8,000, 924 / 912 / 6,164, +0.5 ± 3.5, undecided |
 
 Accepted, but replaced by a network that combines them before being merged: 1,024 hidden
 values for 120 superbatches instead of 40 (3,202 games, 530 / 445 / 2,227, +9.2 ± 6.4) and
