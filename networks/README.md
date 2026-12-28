@@ -276,3 +276,11 @@ has been trained on them yet.
 | `14500409` | 0.008620 | 0.008428 | 0.008566 | 0.007485 |
 | `14511645` | 0.008622 | 0.008424 | 0.008563 | 0.007479 |
 | `14520098` | 0.008488 | 0.008465 | 0.008582 | 0.007462 |
+
+## Errors since the engine rounds (2026-12-27)
+
+From `9757fc7` on, the engine rounds the products of the hidden layer instead of cutting them
+off. The errors above were measured before. For the network in the engine,
+`r345678s-h1536-LMK-400`, they are now 0.009244, 0.008086, 0.008069, 0.008573, 0.008577 and
+0.008427 on part 0 of the held-out tasks of runs `14336014`, `14399703`, `14462366`,
+`14500409`, `14511645` and `14520098`.
