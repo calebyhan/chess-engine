@@ -318,6 +318,17 @@ At depth 15, asked from 5 plies on, advice gives 1.030, and 1.128 without the us
 So even near-perfect advice saves nothing, and a network would be wrong more often and take time.
 Not measured: using such a network to decide how deeply to search later moves.
 
+### Settings tuned again (2026-12-28)
+
+Two runs of 2 hours with 16 tasks, 40,000 nodes for each move. `20261228-114446-d0e8bc5092`
+tuned today's engine over 11,489 pairs of games, `20261228-114503-72800c5ac4` the attack network with 512
+hidden values over 10,130.
+
+| Against `76d085c` | Games, wins / losses / draws, Elo |
+|---|---|
+| Today's network with its settings (`not-kept/tuned-kings`) | 3,216, 338 / 369 / 2,509, -3.3 ± 5.4, rejected |
+| The attack network with its settings (`not-kept/pairs-512-tuned`) | 3,192, 414 / 445 / 2,333, -3.4 ± 6.0, rejected |
+
 ## Phase 7: play on Lichess (2026-12-25)
 
 The engine connects through lichess-bot 2026.12.22.1 (`3049dc9`, AGPL 3.0, used
