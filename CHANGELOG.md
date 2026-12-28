@@ -281,7 +281,26 @@ anything, it only tells where the loss comes from.
 
 Not worth keeping either: pages of 2 MiB for the network on Linux (3% to 5% faster, for both),
 one loop for added and removed pairs, asking for the weights early, and finding the changed pairs with fewer branches (no difference beyond the noise).
-Branches `not-kept/pairs-1536`, `not-kept/pairs-1024` and `not-kept/pairs-512`.
+Branches `not-kept/pairs-1536`, `not-kept/pairs-1024`, `not-kept/pairs-512`, `not-kept/pairs-512-r8-own`
+and `not-kept/pairs-512-r8-teacher`.
+
+The one with 512 was trained again on the positions of the network in the engine, rounds three to
+eight, because the newer rounds had made today's shape weaker:
+
+| Scores | Error on `14399703` | Games, wins / losses / draws, Elo |
+|---|---|---|
+| Their own, 30% result | 0.008126 | 3,158, 416 / 471 / 2,271, -6.1 ± 6.1, rejected |
+| The teacher's | 0.007847 | 3,146, 434 / 475 / 2,237, -4.5 ± 6.2, rejected. Eight games were lost on time by both engines in the same second on one machine, which had stalled |
+
+With four times the time, 20+0.2, where speed counts for less:
+
+| Hidden values | Games, wins / losses / draws, Elo |
+|---|---|
+| 512 (`72800c5`) | 8,000, 766 / 757 / 6,477, +0.4 ± 3.0, undecided, not kept |
+| 1024 (`f2a129e`) | 8,000, 755 / 759 / 6,486, -0.2 ± 3.1, rejected |
+
+So these inputs make the network better and the engine as much slower. They are worth another look
+only if finding and adding the pairs gets much cheaper.
 
 ## Phase 7: play on Lichess (2026-12-25)
 
