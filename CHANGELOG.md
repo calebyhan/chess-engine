@@ -343,6 +343,23 @@ hidden values over 10,130.
 | Today's network with its settings (`not-kept/tuned-kings`) | 3,216, 338 / 369 / 2,509, -3.3 ± 5.4, rejected |
 | The attack network with its settings (`not-kept/pairs-512-tuned`) | 3,192, 414 / 445 / 2,333, -3.4 ± 6.0, rejected |
 
+### Work to skip (2026-12-28)
+
+`not-kept/fast-pairs` finds changed attacks from the nearest pieces around each square, with about a
+fifth of the lookups. It plays the same as before and is not faster.
+
+In about 44% of the evaluations in the bench the score is 200 centipawns or more outside the window. So a small
+network, mirrored but without king areas and trained for 200 superbatches on the data of the network in the engine, answers
+first, and the full one only when the score is closer than that.
+
+| Hidden values of the small network, against `fccdaeb` | Games, wins / losses / draws, Elo |
+|---|---|
+| 128 | 786, 70 / 166 / 550, -42.6 ± 12.6, rejected |
+| 256 | 792, 64 / 131 / 597, -29.5 ± 11.2, rejected |
+
+Both also search about 20% fewer nodes per second than the engine without it, for reasons not looked into.
+Branches `not-kept/rough-128` and `not-kept/rough-256`.
+
 ## Phase 7: play on Lichess (2026-12-25)
 
 The engine connects through lichess-bot 2026.12.22.1 (`3049dc9`, AGPL 3.0, used
