@@ -360,6 +360,13 @@ first, and the full one only when the score is closer than that.
 Both also search about 20% fewer nodes per second than the engine without it, for reasons not looked into.
 Branches `not-kept/rough-128` and `not-kept/rough-256`.
 
+### An official CCRL rating: possible later, not planned (2026-12-28)
+
+Caleb decided to estimate the rating here and leave an official one for later, if at all. Only
+CCRL's own testers put engines on their lists, and they choose which. No formal way to apply was
+found. Authors usually publish a release and announce it on TalkChess, so the engine would have to be public.
+Conditions of the Blitz list: <https://computerchess.org.uk/ccrl/404/about.html>.
+
 ## Phase 7: play on Lichess (2026-12-25)
 
 The engine connects through lichess-bot 2026.12.22.1 (`3049dc9`, AGPL 3.0, used
