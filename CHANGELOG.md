@@ -302,6 +302,22 @@ With four times the time, 20+0.2, where speed counts for less:
 So these inputs make the network better and the engine as much slower. They are worth another look
 only if finding and adding the pairs gets much cheaper.
 
+### A network that suggests moves: not built (2026-12-28)
+
+Before building one, `89f94ba` on `not-kept/move-advice-test` measures the most it could do for the
+order of moves. Each of 160 game positions is searched twice to the same depth. The second time, wherever the
+table knows no move, the search may ask which move the first search found best there.
+
+| At depth 12, asked from 4 plies on | Cutoffs that come at the first move | Nodes |
+|---|---|---|
+| No advice | 71.8% where no move is known, 88.6% where the table has one | 1.000 |
+| Advice, there for 11% of the nodes that ask | 96.5% of those with advice | 1.020 |
+| A random move instead | 30.2% of those | 1.062 |
+
+At depth 15, asked from 5 plies on, advice gives 1.030, and 1.128 without the usual reduction for unknown positions.
+So even near-perfect advice saves nothing, and a network would be wrong more often and take time.
+Not measured: using such a network to decide how deeply to search later moves.
+
 ## Phase 7: play on Lichess (2026-12-25)
 
 The engine connects through lichess-bot 2026.12.22.1 (`3049dc9`, AGPL 3.0, used
