@@ -17,9 +17,9 @@ const KING_AREA: [usize; 32] = {
     (areas[4], areas[5], areas[6], areas[7]) = (2, 2, 2, 2);
     areas
 };
-const KING_AREAS: usize = 4;
-/// The pieces come once for all king areas together, then once for each.
-pub const PAIRS_FROM: usize = PIECES * (1 + KING_AREAS);
+pub const KING_AREAS: usize = 4;
+/// The pieces come first, once for each king area.
+const PAIRS_FROM: usize = PIECES * KING_AREAS;
 const KING: usize = 5;
 /// Most pairs used of one position. Far more than normal games reach.
 const MOST_PAIRS: usize = 128;
@@ -159,7 +159,7 @@ impl View {
         View {
             swap,
             flip: 56 * swap ^ mirror,
-            area: PIECES * (1 + KING_AREA[4 * rank + (file ^ mirror)]),
+            area: PIECES * KING_AREA[4 * rank + (file ^ mirror)],
         }
     }
 
@@ -195,7 +195,7 @@ impl SparseInputType for Inputs {
     }
 
     fn max_active(&self) -> usize {
-        2 * 32 + MOST_PAIRS
+        32 + MOST_PAIRS
     }
 
     fn map_features<F: FnMut(usize, usize)>(&self, pos: &ChessBoard, mut f: F) {
@@ -210,7 +210,6 @@ impl SparseInputType for Inputs {
             let from = usize::from(from);
             let (owner, kind) = board[from];
             let [own, other] = views.map(|v| v.piece(owner, kind, from));
-            f(own, other);
             f(views[0].area + own, views[1].area + other);
             if kind == KING {
                 continue;

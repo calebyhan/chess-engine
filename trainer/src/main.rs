@@ -6,11 +6,10 @@
 
 mod inputs;
 
-use bullet_compiler::tensor::TValue;
 use bullet_lib::{
     game::{inputs::SparseInputType, outputs::MaterialCount},
     nn::{
-        Affine, InitSettings,
+        InitSettings, Shape,
         optimiser::{AdamW, AdamWParams},
     },
     trainer::{
@@ -20,7 +19,7 @@ use bullet_lib::{
     },
     value::{ValueTrainerBuilder, loader::DirectSequentialDataLoader},
 };
-use inputs::{Inputs, PAIRS_FROM, PIECES};
+use inputs::{Inputs, KING_AREAS, PIECES};
 
 /// Sets of weights after the hidden layer, chosen by the number of pieces left.
 const OUTPUTS: usize = 8;
@@ -64,27 +63,6 @@ fn packed(weights: &[f32]) -> Vec<f32> {
     to
 }
 
-/// Random weights for the pieces by king area, large enough for about 32 of them at a
-/// time. Zero for what the areas have in common and for the pairs, so that pairs seldom
-/// seen do not stay random.
-fn starting_weights(hidden: usize) -> Vec<f32> {
-    let mut state = 1u64;
-    let mut random = || {
-        state = state.wrapping_add(0x9e37_79b9_7f4a_7c15);
-        let mut z = state;
-        z = (z ^ (z >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
-        z = (z ^ (z >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
-        ((z ^ (z >> 31)) >> 11) as f64 / (1u64 << 53) as f64
-    };
-    let mut weights = vec![0.0; Inputs.num_inputs() * hidden];
-    for w in &mut weights[PIECES * hidden..PAIRS_FROM * hidden] {
-        // Normally distributed, with a variance of 2 / 32.
-        let size = (-2.0 * (1.0 - random()).ln()).sqrt();
-        *w = (0.25 * size * (std::f64::consts::TAU * random()).cos()) as f32;
-    }
-    weights
-}
-
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let [name, hidden, superbatches, data] = &args[..] else {
@@ -102,22 +80,15 @@ fn main() {
         .output_buckets(MaterialCount::<OUTPUTS>)
         .save_format(&[
             // There are so many pairs that their weights are kept in 8 bits.
-            SavedFormat::id("l0w")
-                .transform(move |_, w| {
-                    let limit = 127.0 / f32::from(HIDDEN_ONE);
-                    let pairs = &w[PAIRS_FROM * hidden..];
-                    let beyond = pairs.iter().filter(|w| w.abs() > limit).count();
-                    println!("{beyond} of {} pair weights clipped", pairs.len());
-                    packed(pairs)
-                })
+            SavedFormat::id("pairs")
+                .transform(|_, w| packed(&w))
                 .round()
                 .quantise::<i8>(HIDDEN_ONE),
             // What all areas have in common is added to each.
             SavedFormat::id("l0w")
-                .transform(move |_, w| {
-                    let (common, areas) = w[..PAIRS_FROM * hidden].split_at(PIECES * hidden);
-                    let common = common.iter().cycle();
-                    areas.iter().zip(common).map(|(a, b)| a + b).collect()
+                .transform(|store, w| {
+                    let common = store.get("common").values.f32().repeat(KING_AREAS);
+                    w.iter().zip(common).map(|(a, b)| a + b).collect()
                 })
                 .round()
                 .quantise::<i16>(HIDDEN_ONE),
@@ -149,12 +120,23 @@ fn main() {
         ])
         .loss_fn(|output, target| output.sigmoid().squared_error(target))
         .build(|builder, own_inputs, other_inputs, outputs| {
-            let start = InitSettings::Custom(TValue::F32(starting_weights(hidden)));
-            let layer = Affine {
-                weights: builder.new_weights("l0w", (hidden, Inputs.num_inputs()), start),
-                bias: builder.new_weights("l0b", (hidden, 1), InitSettings::Zeroed),
-            };
-            let second = builder.new_affine("l1", hidden, OUTPUTS * SECOND);
+            let common = Shape::new(hidden, PIECES);
+            let common = builder.new_weights("common", common, InitSettings::Zeroed);
+            let mut layer = builder.new_affine("l0", PIECES * KING_AREAS, hidden);
+            layer.init_with_effective_input_size(32);
+            let pieces = layer.weights + common.repeat(KING_AREAS);
+            // Pairs start at zero, so that those seldom seen do not stay random. They
+            // have weights of their own to have a limit of their own.
+            let inputs = Inputs.num_inputs();
+            let pairs = Shape::new(hidden, inputs - PIECES * KING_AREAS);
+            let pairs = builder.new_weights("pairs", pairs, InitSettings::Zeroed);
+            // One column for each input, so joining the columns end to end is enough.
+            let pieces = pieces.reshape((pieces.shape().size(), 1));
+            let pairs = pairs.reshape((pairs.shape().size(), 1));
+            layer.weights = pieces.concat(pairs).reshape((hidden, inputs));
+            let mut second = builder.new_affine("l1", hidden, OUTPUTS * SECOND);
+            // Rounded as they will be in the engine, so that training allows for it.
+            second.weights = second.weights.faux_quantise(f32::from(SECOND_ONE), true);
             let third = builder.new_affine("l2", SECOND, OUTPUTS * THIRD);
             let output = builder.new_affine("l3", THIRD, OUTPUTS);
             // Each half of the hidden layer is multiplied by the other.
@@ -168,13 +150,21 @@ fn main() {
             let x = third.forward(x).select(outputs).screlu();
             output.forward(x).select(outputs)
         });
-    // Two piece weights are added up, so each may be only half as large.
+    // The two are added up, so each may be only half as large.
     let limits = AdamWParams {
         max_weight: 0.99,
         min_weight: -0.99,
         ..Default::default()
     };
     trainer.optimiser.set_params_for_weight("l0w", limits);
+    trainer.optimiser.set_params_for_weight("common", limits);
+    // What fits 8 bits.
+    let limits = AdamWParams {
+        max_weight: 127.0 / f32::from(HIDDEN_ONE),
+        min_weight: -127.0 / f32::from(HIDDEN_ONE),
+        ..Default::default()
+    };
+    trainer.optimiser.set_params_for_weight("pairs", limits);
 
     let schedule = TrainingSchedule {
         net_id: name.clone(),
