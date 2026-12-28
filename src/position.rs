@@ -95,6 +95,12 @@ impl Position {
         self.board[sq.index()]
     }
 
+    /// The pieces of one kind of both sides.
+    #[inline(always)]
+    pub fn kind(&self, kind: PieceType) -> Bitboard {
+        self.by_type[kind.index()]
+    }
+
     pub fn color_on(&self, sq: Square) -> Option<Color> {
         [Color::White, Color::Black]
             .into_iter()

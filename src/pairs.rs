@@ -138,20 +138,6 @@ fn victims(pos: &Position, (color, kind, sq): Piece) -> Bitboard {
     attacks_of(color, kind, sq, occupied) & occupied & !kings
 }
 
-/// Pieces other than kings, of both sides, that attack `sq`.
-#[inline(always)]
-fn attackers(pos: &Position, sq: Square) -> Bitboard {
-    let occupied = pos.occupied();
-    let of = |kind| pos.pieces(Color::White, kind) | pos.pieces(Color::Black, kind);
-    let queens = of(PieceType::Queen);
-    // A pawn attacks `sq` if one of the other side there would attack it.
-    attacks::pawn(Color::Black, sq) & pos.pieces(Color::White, PieceType::Pawn)
-        | attacks::pawn(Color::White, sq) & pos.pieces(Color::Black, PieceType::Pawn)
-        | attacks::knight(sq) & of(PieceType::Knight)
-        | attacks::rook(sq, occupied) & (of(PieceType::Rook) | queens)
-        | attacks::bishop(sq, occupied) & (of(PieceType::Bishop) | queens)
-}
-
 /// Squares where the two positions differ.
 #[inline]
 pub fn touched(before: &Position, after: &Position) -> Bitboard {
@@ -183,6 +169,11 @@ impl Changes {
     }
 
     /// Sets this to the pairs that differ, given the squares that do.
+    ///
+    /// Takes the pieces off and puts them on one by one. Each time only the nearest pieces
+    /// around the square matter: those it attacks, those that attack it, and those that
+    /// see each other across it when it is empty. A pair can be turned on and off again on
+    /// the way, which cancels out.
     #[inline]
     pub fn find(
         &mut self,
@@ -193,23 +184,130 @@ impl Changes {
     ) {
         self.on.clear();
         self.off.clear();
-        // Only pieces that attack a changed square, before or after, can have
-        // other pairs than they had.
-        let mut nearby = Bitboard::EMPTY;
-        for sq in touched {
-            nearby |= attackers(before, sq) | attackers(after, sq);
+        let (old, new) = (before.occupied(), after.occupied());
+        let mut board = Halfway {
+            before,
+            after,
+            done: Bitboard::EMPTY,
+        };
+        for sq in touched & old & !new {
+            let around = Around::new(&board, sq);
+            around.own_pairs(&board, piece(before, sq), &mut self.off, flips);
+            around.pairs_across(&board, &mut self.on, flips);
+            board.done |= Bitboard(1 << sq.index());
         }
-        for sq in nearby & !touched {
-            let attacker = piece(before, sq);
-            let (old, new) = (victims(before, attacker), victims(after, attacker));
-            let same = old & new & !touched;
-            push(&mut self.off, before, attacker, old & !same, flips);
-            push(&mut self.on, after, attacker, new & !same, flips);
+        for sq in touched & old & new {
+            let around = Around::new(&board, sq);
+            around.own_pairs(&board, piece(before, sq), &mut self.off, flips);
+            around.own_pairs(&board, piece(after, sq), &mut self.on, flips);
+            board.done |= Bitboard(1 << sq.index());
         }
-        for (pos, list) in [(before, &mut self.off), (after, &mut self.on)] {
-            for sq in touched & pos.occupied() {
-                let attacker = piece(pos, sq);
-                push(list, pos, attacker, victims(pos, attacker), flips);
+        for sq in touched & new & !old {
+            let around = Around::new(&board, sq);
+            around.own_pairs(&board, piece(after, sq), &mut self.on, flips);
+            around.pairs_across(&board, &mut self.off, flips);
+            board.done |= Bitboard(1 << sq.index());
+        }
+    }
+}
+
+/// A board on the way from one position to another: `after` on the squares `done`.
+struct Halfway<'a> {
+    before: &'a Position,
+    after: &'a Position,
+    done: Bitboard,
+}
+
+impl Halfway<'_> {
+    #[inline(always)]
+    fn squares(&self, of: impl Fn(&Position) -> Bitboard) -> Bitboard {
+        of(self.before) & !self.done | of(self.after) & self.done
+    }
+
+    #[inline(always)]
+    fn piece(&self, sq: Square) -> Piece {
+        let done = self.done.contains(sq);
+        piece(if done { self.after } else { self.before }, sq)
+    }
+}
+
+/// The nearest pieces around a square, and all others that matter for it.
+struct Around {
+    sq: Square,
+    /// The nearest pieces along ranks and files, and along diagonals.
+    straight: Bitboard,
+    diagonal: Bitboard,
+    /// Those of them that attack this way.
+    sliders: Bitboard,
+    occupied: Bitboard,
+    kings: Bitboard,
+}
+
+impl Around {
+    #[inline(always)]
+    fn new(board: &Halfway, sq: Square) -> Around {
+        let occupied = board.squares(Position::occupied);
+        let of = |kind| board.squares(|pos| pos.kind(kind));
+        let queens = of(PieceType::Queen);
+        let straight = attacks::rook(sq, occupied) & occupied;
+        let diagonal = attacks::bishop(sq, occupied) & occupied;
+        Around {
+            sq,
+            straight,
+            diagonal,
+            sliders: straight & (of(PieceType::Rook) | queens)
+                | diagonal & (of(PieceType::Bishop) | queens),
+            occupied,
+            kings: of(PieceType::King),
+        }
+    }
+
+    /// The pairs that `own`, on this square, is part of.
+    #[inline(always)]
+    fn own_pairs(&self, board: &Halfway, own: Piece, list: &mut Vec<Pair>, flips: [usize; 2]) {
+        if own.1 == PieceType::King {
+            return;
+        }
+        let victims = match own.1 {
+            PieceType::Pawn => attacks::pawn(own.0, self.sq) & self.occupied,
+            PieceType::Knight => attacks::knight(self.sq) & self.occupied,
+            PieceType::Bishop => self.diagonal,
+            PieceType::Rook => self.straight,
+            _ => self.straight | self.diagonal,
+        };
+        for sq in victims & !self.kings {
+            list.push(number(own, board.piece(sq), flips));
+        }
+        // A pawn attacks this square if one of the other side here would attack it.
+        let pawns = |color: Color| {
+            attacks::pawn(color.flip(), self.sq)
+                & board.squares(|pos| pos.pieces(color, PieceType::Pawn))
+        };
+        let attackers = self.sliders
+            | attacks::knight(self.sq) & board.squares(|pos| pos.kind(PieceType::Knight))
+            | pawns(Color::White)
+            | pawns(Color::Black);
+        for sq in attackers {
+            let attacker = board.piece(sq);
+            // The other way round it is in the list already.
+            if !mutual(attacker, own) {
+                list.push(number(attacker, own, flips));
+            }
+        }
+    }
+
+    /// The pairs that see each other across this square when it is empty.
+    #[inline(always)]
+    fn pairs_across(&self, board: &Halfway, list: &mut Vec<Pair>, flips: [usize; 2]) {
+        let near = self.straight | self.diagonal;
+        for sq in self.sliders {
+            let across = near & attacks::line(sq, self.sq) & !Bitboard(1 << sq.index());
+            // At most one, on the other side of the square.
+            for to in across & !self.kings {
+                let (attacker, victim) = (board.piece(sq), board.piece(to));
+                if !mutual(attacker, victim) || sq.index() < to.index() {
+                    list.push(number(attacker, victim, flips));
+                }
             }
         }
     }
