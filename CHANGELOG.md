@@ -280,7 +280,7 @@ nodes a second in the bench at depth 13, today's engine 0.96. That match is no r
 anything, it only tells where the loss comes from.
 
 Not worth keeping either: pages of 2 MiB for the network on Linux (3% to 5% faster, for both),
-one loop for added and removed pairs, and asking for the weights early (no difference beyond the noise).
+one loop for added and removed pairs, asking for the weights early, and finding the changed pairs with fewer branches (no difference beyond the noise).
 Branches `not-kept/pairs-1536`, `not-kept/pairs-1024` and `not-kept/pairs-512`.
 
 ## Phase 7: play on Lichess (2026-12-25)
