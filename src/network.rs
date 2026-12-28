@@ -308,7 +308,7 @@ fn multiply_halves_plain(values: &Hidden, products: &mut [u8]) {
     let (a, b) = values.split_at(HIDDEN / 2);
     for ((product, &a), &b) in products.iter_mut().zip(a).zip(b) {
         let clamp = |v: i16| u32::from(v.clamp(0, HIDDEN_ONE) as u16);
-        *product = (clamp(a) * clamp(b) / 512) as u8;
+        *product = ((clamp(a) * clamp(b) + 256) / 512) as u8;
     }
 }
 
@@ -420,8 +420,8 @@ fn multiply_halves(values: &Hidden, products: &mut [u8]) {
             let a = _mm256_min_epi16(_mm256_max_epi16(a, zero), one);
             // Where b is negative so is the product, which packing turns to zero.
             let b = _mm256_min_epi16(b, one);
-            // Keeps the upper 16 bits, so shifted by 7 the result is a * b / 512.
-            _mm256_mulhi_epi16(_mm256_slli_epi16::<7>(a), b)
+            // Divides by 2^15 and rounds, so shifted by 6 the result is a * b / 512.
+            _mm256_mulhrs_epi16(_mm256_slli_epi16::<6>(a), b)
         };
         for i in (0..HIDDEN / 2).step_by(32) {
             // Packing works on each half of the vectors, hence the reordering.
