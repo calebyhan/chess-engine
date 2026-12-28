@@ -76,6 +76,19 @@ under the same conditions, 1,024 games each. Ratings are from the list of that d
 The average is **about 3605**. The four spread over 80, so it could be 50 or more away.
 Avalanche lost six of its games on time. This engine lost none.
 
+On 2026-12-28 `76d085c`, with the layered network with king areas and rounded products, played the
+same four under the same conditions, 1,024 games each. Ratings are those used above.
+
+| Opponent | CCRL Blitz | Wins / losses / draws | Elo | Implied rating | On 2026-12-25 |
+|---|---|---|---|---|---|
+| Avalanche 5.0.0 | 3663 | 74 / 183 / 667, without 100 games that Avalanche lost on time | -41 | 3622 | 3610 |
+| Black Marlin 9.0 | 3590 | 177 / 136 / 711 | +13.9 ± 11.1 | 3604 | 3586 |
+| akimbo 1.0.0 | 3569 | 224 / 91 / 709 | +45.4 ± 11.0 | 3614 | 3574 |
+| Carp 3.0.1 | 3525 | 441 / 38 / 545 | +144.5 ± 14.5 | 3669 | 3655 |
+
+The average is **about 3625**, some 20 more than three days before, and could again be 50 or more
+away. Counting the games lost on time, Avalanche's match would be -3.1. This engine lost none.
+
 A match against Willow 4.0.0.1 (3533) does not count: 399 / 27 / 598, but 119 of the wins
 came from Willow writing promotions as `d7e8Q`, which fastchess takes for an illegal move.
 Elixir 3.0 needs newer system libraries than Longleaf has.
@@ -241,7 +254,8 @@ moment, and where to pick each one up:
 - Tuning run `20261227-015804-b5fafb0efd`, meant to fit the settings to the king-area
   network: stopped after about 10 of 120 minutes, not used
 - Self-play rounds ten and eleven are complete, but no network has been trained on them yet
-- The rating of about 3605 was measured before the layered network and everything after it
+- The rating of about 3605 was measured before the layered network and everything after it. Measured
+  again on 2026-12-28: about 3625
 
 ### A teacher network (2026-12-27)
 
