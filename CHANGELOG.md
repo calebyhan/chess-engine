@@ -261,6 +261,28 @@ network in the engine, and still it is weaker. The size of its scores is not the
 it differs by 2%. Whether the shape is what limits it now is a guess. Branches
 `not-kept/teacher-scores` and `not-kept/rounds-3-to-11`.
 
+### Which piece attacks which (2026-12-28)
+
+The hidden layer gets 66,640 more inputs, one for each pair of pieces where one attacks or
+defends the other, next to today's inputs with four king areas. Their weights take 8 bits.
+Trained for 400 superbatches on the teacher's scores of rounds three to eleven, with the
+rounding of the engine in training.
+
+| Hidden values, against `76d085c` | Error on `14399703` (0.008086 in the engine) | Games, wins / losses / draws, Elo |
+|---|---|---|
+| 1536 (`086b926`) | 0.007546 | 7,904, 901 / 1,374 / 5,629, -20.8 ± 3.9, rejected |
+| 1024 (`f2a129e`) | 0.007624 | 2,746, 370 / 422 / 1,954, -6.6 ± 6.7, rejected. It also fails the test that a queen up scores more than 800 (-615 with the other side to move) |
+| 512 (`72800c5`) | 0.007841 | 8,000, 1,160 / 1,122 / 5,718, +1.7 ± 3.9, undecided, not kept |
+
+They lose by being slow. With 25,000 nodes for every move instead of time, the one with 1024
+scored **+55.0 ± 7.0** (3,946 games, 1,190 / 571 / 2,185). On the cluster it searches 0.67 million
+nodes a second in the bench at depth 13, today's engine 0.96. That match is no reason to keep
+anything, it only tells where the loss comes from.
+
+Not worth keeping either: pages of 2 MiB for the network on Linux (3% to 5% faster, for both),
+one loop for added and removed pairs, and asking for the weights early (no difference beyond the noise).
+Branches `not-kept/pairs-1536`, `not-kept/pairs-1024` and `not-kept/pairs-512`.
+
 ## Phase 7: play on Lichess (2026-12-25)
 
 The engine connects through lichess-bot 2026.12.22.1 (`3049dc9`, AGPL 3.0, used
