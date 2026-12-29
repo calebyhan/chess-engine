@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="How a chess engine went from an empty folder to about 3608 on the CCRL Blitz scale in one week, and what failed on the way." />
+    <title>Chess engine: the story</title>
+    <link rel="icon" href="icon.svg" />
+    <link rel="stylesheet" href="style.css" />
+    <script type="module" src="story.js"></script>
+  </head>
+  <body>
+    <header class="top">
+      <a class="name" href="index.html">Chess Engine</a>
+      <a href="index.html" aria-current="page">Story</a>
+      <a href="experiments.html">Experiments</a>
+      <a class="out" href="https://chess-engine.calebhantech.workers.dev">Play it</a>
+      <a href="https://github.com/calebyhan/chess-engine">Code</a>
+    </header>
+
+    <main>
+      <section class="opening">
+        <h1>From an empty folder to about 3608 in a week</h1>
+        <p class="lead">This chess engine was written in Rust from scratch, and everything its neural network knows comes from games it played against itself. This is how it got strong, and what failed on the way.</p>
+        <figure id="rating">
+          <svg role="group" aria-label="Estimated rating from December 21 to 28, 2026"></svg>
+          <p id="rating-note" class="note" aria-live="polite"></p>
+          <figcaption>Estimated rating on the CCRL Blitz scale, which ranks chess engines. These are our own measurements, not official ratings. The pale bars show how far off each one could be.</figcaption>
+          <details>
+            <summary>The same numbers as a table</summary>
+            <table><thead><tr><th>Date</th><th>Engine</th><th>Rating</th><th>How it was measured</th></tr></thead><tbody id="rating-rows"></tbody></table>
+          </details>
+        </figure>
+      </section>
+
+      <section class="chapter">
+        <div class="text">
+          <h2>First, every legal move</h2>
+          <p>Before an engine can play well, it has to know the rules perfectly. Castling, promotion and capturing en passant are easy to get almost right.</p>
+          <p>The test is to count. From the starting position there are exactly 119,060,324 ways to play the first six moves, three by each side. The engine’s count had to match to the last digit, there and in two trickier positions.</p>
+          <p>All three matched on the first evening. The next version could play a whole game, and it played 1,000 against itself without a crash or an illegal move.</p>
+        </div>
+        <figure>
+          <svg class="board" role="img" aria-label="A crowded test position with both sides ready to castle" data-position="r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R"></svg>
+          <figcaption>A well-known test position, picked for its castling, pins and captures. White has 48 legal moves here. Five moves deep there are 193,690,690 ways to play on.</figcaption>
+        </figure>
+      </section>
+
+      <section class="chapter">
+        <div class="text">
+          <h2>Then, a way to know what helps</h2>
+          <p>Most ideas that sound good for a chess engine don’t help, and a handful of games can’t tell you which. So every change that affected play had to win a match against the version before it.</p>
+          <p>The match goes on until the statistics are clear, which can take a few hundred games or several thousand. If the new version isn’t better, the change is thrown away.</p>
+          <p>The setup was tested first. An engine played against itself and came out level after 7,742 games. A version that thought a queen was worth much less than it is was thrown out after 244.</p>
+        </div>
+        <figure>
+          <div class="key"><span class="w">Won</span><span>Drawn</span><span class="l">Lost</span></div>
+          <div class="matches">
+            <div class="match" data-match="3138 1470 3134"><p><b>Against itself</b></p></div>
+            <div class="match" data-match="58 34 152"><p><b>Weakened on purpose</b></p></div>
+          </div>
+          <figcaption>Each bar is one match. White is the share of games won, blue drawn and black lost.</figcaption>
+        </figure>
+      </section>
+
+      <section class="chapter">
+        <div class="text">
+          <h2>Looking at less to see further</h2>
+          <p>A chess engine tries moves, then replies, then replies to those. The number of positions explodes, so most of the skill is in what to skip.</p>
+          <p>Ten improvements passed their matches: remembering positions it had already searched, trying the most promising moves first, and spending less time on moves that look bad.</p>
+          <p>Together they beat the earlier engine 278 games to 1, with 21 draws. Against engines with known ratings, that came to about 2465.</p>
+        </div>
+        <figure id="replay" class="replay">
+          <svg class="board" role="img" aria-label="Board of the game"></svg>
+          <div class="steps">
+            <button data-to="-999" aria-label="First position"><svg viewBox="0 0 24 24"><path d="M5 5v14m13-1-8-6 8-6z" /></svg></button>
+            <button data-to="-1" aria-label="Previous move"><svg viewBox="0 0 24 24"><path d="m15 18-6-6 6-6" /></svg></button>
+            <button data-to="1" aria-label="Next move"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6" /></svg></button>
+            <button data-to="999" aria-label="Last position"><svg viewBox="0 0 24 24"><path d="M19 5v14M6 6l8 6-8 6z" /></svg></button>
+            <output aria-live="polite"></output>
+          </div>
+          <figcaption>A game from one of these matches, on December 22. The newer version has Black and mates on move 38. Step back to see how it got there.</figcaption>
+        </figure>
+      </section>
+
+      <section class="chapter">
+        <div class="text">
+          <h2>The night it learned to judge</h2>
+          <p>Up to this point, the engine judged positions with rules written by hand: what each piece is worth, and where it stands well.</p>
+          <p>Overnight, a desktop PC ran 1.3 million fast games of the engine against itself. A small neural network then learned from the 101 million positions in them to predict the engine’s own scores and who won. Training took four minutes.</p>
+          <p>The network replaced the handwritten rules and didn’t lose a single game to them. The rating rose by about 550 points, the largest step of the project.</p>
+        </div>
+        <figure>
+          <div class="matches">
+            <div class="match" data-match="145 9 0"><p><b>Network against handwritten rules</b></p></div>
+            <div class="match" data-match="249 101 50"><p><b>Network against Zahak 6.2, rated 2825</b></p></div>
+            <div class="match" data-match="27 43 330"><p><b>Handwritten rules against Zahak 6.2</b></p></div>
+          </div>
+          <figcaption>Won, drawn and lost. The second and third matches checked the surprising first one against an outside opponent.</figcaption>
+        </figure>
+      </section>
+
+      <section class="chapter">
+        <div class="text">
+          <h2>A stronger engine makes better lessons</h2>
+          <p>A larger network needs more games to learn from. With only 100 million positions it learned them by heart and played worse. So the self-play moved to a computing cluster, which made 441 million positions in an hour.</p>
+          <p>Then it became a loop. The new engine played the next round of games, those games trained the next network, and that network made the engine stronger again.</p>
+          <p>Newer games weren’t just more, they were better. A network trained on the second round alone beat one trained on both rounds, even though it saw about a third as many positions.</p>
+        </div>
+        <figure>
+          <figcaption class="first">Positions behind each network the engine used</figcaption>
+          <div id="data" class="lines amounts"></div>
+          <figcaption>The final network has about 4.9 million weights. It learned from 2.33 billion positions, all from the engine’s own games.</figcaption>
+        </figure>
+      </section>
+
+      <section class="chapter">
+        <div class="text">
+          <h2>Most ideas didn’t work</h2>
+          <p>Many of the failures were good ideas. One network could see which piece attacks which. When both engines looked at the same number of positions, it won clearly. On a real clock it lost, because working out the attacks took too long.</p>
+          <p>A much larger teacher network judged positions better than the engine did, but the network trained on its scores played worse. A tiny network that answered the easy positions first was meant to save time. It lost badly too.</p>
+          <p><a href="experiments.html">See every change that was tested</a></p>
+        </div>
+        <figure>
+          <div class="matches">
+            <div class="match" data-match="1190 2185 571"><p><b>Sees attacks, same number of positions</b></p></div>
+            <div class="match" data-match="370 1954 422"><p><b>Sees attacks, same time</b></p></div>
+            <div class="match" data-match="201 1123 278"><p><b>Learned from the teacher</b></p></div>
+            <div class="match" data-match="70 550 166"><p><b>Tiny network answers first</b></p></div>
+          </div>
+          <figcaption>Won, drawn and lost against the engine of the time.</figcaption>
+        </figure>
+        <figure class="wide">
+          <div class="big"><p><b id="kept"></b>changes kept</p><p><b id="not-kept"></b>not kept</p></div>
+          <div id="squares" class="squares" aria-hidden="true"></div>
+          <figcaption>One square for each change or variant that was tested. The blue ones at the start were kept.</figcaption>
+        </figure>
+      </section>
+
+      <section class="chapter">
+        <div class="text">
+          <h2>Ten opponents, 4,000 games</h2>
+          <p>The final engine played 400 games against each of ten engines with a CCRL Blitz rating, with thinking time and settings close to CCRL’s own.</p>
+          <p>Each match implies a rating. All ten landed between 3591 and 3627, and their average is about 3608. The engine lost no game on time.</p>
+        </div>
+        <figure class="wide">
+          <div id="opponents" class="lines"><div class="head"><span>Opponent</span><span>Rating</span><span>Won, drawn, lost</span><span class="end">Implied rating</span></div></div>
+        </figure>
+      </section>
+
+      <section class="chapter">
+        <div class="text">
+          <h2>Out in the world</h2>
+          <p>The engine also played on Lichess as <a href="https://lichess.org/@/calebhan_bot">calebhan_bot</a>, against other bots. It joined on December 24 and was updated as it improved, so many of its games were played by weaker versions.</p>
+          <p>It finished at a blitz rating of 2760 after 192 games: 66 wins, 91 draws and 35 losses. It never lost to a bot rated below 2748, and it hasn’t yet beaten one rated 2800 or higher.</p>
+          <p>That 2760 can’t be compared with 3608. They are different scales, with different opponents.</p>
+        </div>
+        <figure>
+          <figcaption class="first">Results by the opponent’s Lichess rating</figcaption>
+          <div id="lichess" class="lines two"></div>
+        </figure>
+      </section>
+
+      <section class="chapter">
+        <div class="text">
+          <h2>What it still gets wrong</h2>
+          <p>In 11 Lichess games the engine allowed a draw by repetition while it thought it was ahead. It probably trusts scores it saved earlier in the game, which don’t know that the position is about to repeat. That isn’t proven yet.</p>
+          <p>It also struggles as Black in one line of the French Defense, with 2 wins, 4 draws and 10 losses. Sixteen games is a small sample, but it’s the first place to look.</p>
+          <p>And it sometimes believes in endgames that can’t be won, such as a bishop and an edge pawn that don’t match.</p>
+          <p>You can look for more: <a href="https://chess-engine.calebhantech.workers.dev">play it in your browser</a>.</p>
+        </div>
+        <figure>
+          <svg class="board" role="img" aria-label="French Defense after 1. e4 e6 2. d4 d5 3. Nc3 Nf6 4. e5, Black to move. An arrow shows the knight going back from f6 to d7." data-black data-arrow="f6d7" data-position="rnbqkb1r/ppp2ppp/4pn2/3pP3/3P4/2N5/PPP2PPP/R1BQKBNR"></svg>
+          <figcaption>The French Defense, seen from Black’s side. The arrow is the final engine’s choice, which leads into the line it struggles with. It rates the position as level.</figcaption>
+        </figure>
+      </section>
+    </main>
+
+    <footer class="bottom">
+      <p>Every figure comes from the <a href="https://github.com/calebyhan/chess-engine/blob/main/CHANGELOG.md">changelog</a> or from the bot’s 192 games on Lichess. The chess pieces are by <a href="https://en.wikipedia.org/wiki/User:Cburnett">Cburnett</a> and <a href="https://en.wikipedia.org/wiki/User:Rfc1394">Rfc1394</a>, under <a href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a>.</p>
+    </footer>
+  </body>
+</html>

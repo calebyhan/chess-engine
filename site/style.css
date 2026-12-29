@@ -1,0 +1,169 @@
+/* The colours and type of the web app (web/DESIGN.md), set like a chess book. */
+@font-face { font-family: "Libre Franklin"; src: url("fonts/libre-franklin-latin-wght-normal.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: "Source Serif 4"; src: url("fonts/source-serif-4-latin-opsz-normal.woff2") format("woff2"); font-weight: 200 900; font-display: swap; }
+
+:root {
+  color-scheme: light dark;
+  --page: light-dark(#f7f7f5, #191a1a);
+  --ink: light-dark(#1d1e1e, #ecebe8);
+  --quiet: light-dark(#5b5c5a, #a9a8a4);
+  --rule: light-dark(#d3d3ce, #3b3c3b);
+  --hover: light-dark(#ebebe7, #2a2b2b);
+  --selected: light-dark(#dde5eb, #33383c);
+  --accent: light-dark(#33607f, #a9c4d9);
+  --light-square: #dce7ef;
+  --dark-square: #7895ab;
+  --last-move: #3a83b8;
+  --engine-move: #d0672f;
+  --won: #fdfdfb;
+  --lost: #111212;
+  --serif: "Source Serif 4", Georgia, serif;
+  font: 16px/1.5 "Libre Franklin", system-ui, sans-serif;
+  color: var(--ink);
+  background: var(--page);
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+body { margin: 0; }
+h1, h2, h3, p, figure, ol, table { margin: 0; padding: 0; }
+a { color: inherit; text-decoration-color: var(--dark-square); text-underline-offset: 3px; }
+a:hover { text-decoration-thickness: 2px; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+button, select { font: inherit; color: inherit; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+.top, main, .bottom { width: min(68rem, 100% - 2.5rem); margin-inline: auto; }
+.top { display: flex; flex-wrap: wrap; gap: 0.2rem 1.6rem; padding-block: 1.1rem; }
+.top a { color: var(--quiet); text-decoration: none; padding-block: 0.4rem; }
+.top a:hover { color: var(--ink); }
+.top .name { color: var(--ink); font-weight: 680; letter-spacing: -0.01em; }
+.top a[aria-current] { color: var(--ink); text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 0.45rem; }
+.top .out { margin-left: auto; }
+.bottom { margin-top: 6rem; padding-block: 1.5rem 3rem; border-top: 1px solid var(--rule); color: var(--quiet); font-size: 0.87rem; }
+
+h1, h2 { font-family: var(--serif); font-weight: 600; letter-spacing: -0.015em; text-wrap: balance; }
+h1 { font-size: clamp(2.1rem, 5.2vw, 3.5rem); line-height: 1.06; }
+h2 { font-size: clamp(1.55rem, 3vw, 2rem); line-height: 1.15; }
+.lead { font-family: var(--serif); font-size: 1.25rem; line-height: 1.5; max-width: 38rem; }
+.opening { padding-top: clamp(1.5rem, 5vw, 3.5rem); }
+.opening .lead { margin-top: 1.1rem; }
+
+/* A chapter is text with its board or bars beside it. */
+.chapter { margin-top: clamp(4rem, 9vw, 6.5rem); display: grid; grid-template-columns: minmax(0, 33rem) minmax(0, 1fr); gap: 1.4rem clamp(2rem, 6vw, 5rem); align-items: start; }
+.chapter .text { display: grid; gap: 1rem; }
+.chapter .text p { font-family: var(--serif); font-size: 1.13rem; line-height: 1.6; }
+.chapter .text h2 { margin-bottom: 0.2rem; }
+.chapter .wide { grid-column: 1 / -1; }
+.chapter > figure { padding-top: 0.5rem; }
+figcaption, .note { color: var(--quiet); font-size: 0.9rem; line-height: 1.5; }
+figcaption { margin-top: 0.7rem; max-width: 40rem; }
+figcaption.first { margin: 0 0 0.9rem; color: var(--ink); font-weight: 550; font-size: 1rem; }
+
+/* Rating chart */
+#rating { margin-top: 2.2rem; }
+#rating svg { display: block; width: 100%; height: clamp(17rem, 42vw, 27rem); overflow: visible; }
+#rating .grid { stroke: var(--rule); }
+#rating text { fill: var(--quiet); font-size: 13px; font-variant-numeric: tabular-nums; }
+#rating .value { fill: var(--ink); font-size: 15px; font-weight: 650; }
+#rating .name { fill: var(--ink); }
+#rating .line { fill: none; stroke: var(--dark-square); stroke-width: 2; }
+#rating .error { stroke: var(--dark-square); stroke-width: 7; opacity: 0.32; }
+#rating .dot { fill: var(--accent); stroke: var(--page); stroke-width: 2; }
+#rating .hit { fill: transparent; }
+#rating [tabindex]:focus-visible { outline: none; }
+#rating [tabindex]:focus-visible .dot, #rating .on .dot { stroke: var(--ink); }
+#rating-note { min-height: 3em; margin-top: 0.6rem; }
+#rating-note b { color: var(--ink); font-weight: 600; }
+
+/* A match as one bar, like the bar beside a board: white won, blue drawn, black lost. */
+.bar { display: flex; gap: 1px; height: 1.05rem; background: var(--rule); border: 1px solid var(--rule); }
+.bar span { background: var(--dark-square); }
+.bar .w { background: var(--won); }
+.bar .l { background: var(--lost); }
+.key { display: flex; flex-wrap: wrap; gap: 0.2rem 1.1rem; color: var(--quiet); font-size: 0.87rem; margin-bottom: 0.9rem; }
+.key span::before { content: ""; display: inline-block; width: 0.75rem; height: 0.75rem; margin-right: 0.4rem; vertical-align: -0.08em; border: 1px solid var(--rule); background: var(--dark-square); }
+.key .w::before { background: var(--won); }
+.key .l::before { background: var(--lost); }
+.matches { display: grid; gap: 1.15rem; }
+.match p { display: flex; justify-content: space-between; gap: 1rem; margin-bottom: 0.3rem; font-size: 0.93rem; }
+.match b { font-weight: 550; }
+.match p span { color: var(--quiet); white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+.lines { display: grid; gap: 0.5rem; font-size: 0.93rem; font-variant-numeric: tabular-nums; }
+.lines > div { display: grid; grid-template-columns: 9.5rem 3rem minmax(0, 1fr) 7.5rem; gap: 1rem; align-items: center; }
+.lines .head { color: var(--quiet); font-size: 0.87rem; }
+.lines .end { text-align: right; }
+.lines.two > div { grid-template-columns: 6.2rem minmax(0, 1fr) 6.2rem; }
+.amounts > div { grid-template-columns: 11rem minmax(0, 1fr); }
+.amounts .amount { display: flex; align-items: center; gap: 0.6rem; white-space: nowrap; }
+.amounts i { display: block; height: 1.05rem; background: var(--dark-square); }
+
+/* Boards */
+.board { display: block; width: 100%; max-width: 27rem; }
+.board text { font-size: 7.5px; font-weight: 600; }
+.replay { max-width: 27rem; }
+.steps { display: flex; align-items: center; gap: 0.2rem; margin: 0.3rem 0 0 -0.6rem; }
+.steps button { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; background: none; border: 0; border-radius: 3px; color: var(--quiet); cursor: pointer; }
+.steps button:hover:not(:disabled) { background: var(--hover); color: var(--ink); }
+.steps button:disabled { opacity: 0.35; cursor: default; }
+.steps svg { width: 1.2rem; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.steps output { margin-left: auto; font-family: var(--serif); font-size: 1.1rem; }
+
+/* One square for each change */
+.squares { display: grid; grid-template-columns: repeat(28, minmax(0, 1fr)); gap: 2px; }
+.squares i { aspect-ratio: 1; background: var(--light-square); }
+.squares .kept { background: light-dark(#48708f, #7895ab); }
+:root .squares i:not(.kept) { background: light-dark(#dce7ef, #303538); }
+.big { display: flex; flex-wrap: wrap; gap: 0.3rem 2.5rem; margin-bottom: 1rem; }
+.big p { color: var(--quiet); }
+.big b { font-family: var(--serif); font-weight: 600; font-size: 2.3rem; line-height: 1.1; color: var(--ink); margin-right: 0.4rem; font-variant-numeric: lining-nums; }
+
+details { margin-top: 0.8rem; font-size: 0.93rem; }
+summary { cursor: pointer; color: var(--quiet); padding-block: 0.4rem; }
+table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+th { text-align: left; font-weight: 550; color: var(--quiet); font-size: 0.87rem; }
+th, td { padding: 0.55rem 1.2rem 0.55rem 0; border-bottom: 1px solid var(--rule); vertical-align: top; }
+
+/* Experiment log */
+.filters { display: flex; flex-wrap: wrap; gap: 0.8rem 2.2rem; margin-top: 2.2rem; align-items: end; }
+.filters label { display: grid; gap: 0.25rem; color: var(--quiet); font-size: 0.87rem; }
+.filters select { min-height: 2.75rem; min-width: 9.5rem; padding: 0.4rem 0.6rem; font-size: 1rem; color: var(--ink); background: var(--page); border: 1px solid var(--rule); border-radius: 3px; }
+.filters output { color: var(--quiet); padding-bottom: 0.7rem; }
+#log { margin-top: 1.4rem; }
+#log .key { margin-bottom: 0.4rem; }
+#log td { vertical-align: middle; }
+#log th:last-child, #log td:last-child { padding-right: 0; }
+#log .stage td { padding-top: 2.6rem; font-family: var(--serif); font-size: 1.3rem; font-weight: 600; }
+#log .change { width: 40%; }
+#log .score { width: 22%; }
+#log .score small { display: block; margin-top: 0.2rem; color: var(--quiet); font-size: 0.82rem; }
+#log .elo { white-space: nowrap; }
+#log .elo span, #log .outcome { color: var(--quiet); }
+#log .kept .outcome { color: var(--ink); font-weight: 600; }
+#log .outcome { white-space: nowrap; }
+
+@media (max-width: 52rem) {
+  .chapter { grid-template-columns: minmax(0, 1fr); }
+  .squares { grid-template-columns: repeat(20, minmax(0, 1fr)); }
+}
+@media (max-width: 40rem) {
+  .top .out { margin-left: 0; }
+  .lead { font-size: 1.13rem; }
+  .lines:not(.two, .amounts) > div { grid-template-columns: minmax(0, 1fr) auto auto; gap: 0.2rem 0.8rem; }
+  .lines:not(.two, .amounts) .bar { grid-column: 1 / -1; order: 1; margin-bottom: 0.5rem; }
+  .lines:not(.two, .amounts) .head { display: none; }
+  .lines.two > div { grid-template-columns: 5.4rem minmax(0, 1fr) 5.2rem; gap: 0.6rem; }
+  .lines.amounts > div { grid-template-columns: 9rem minmax(0, 1fr); gap: 0.6rem; }
+  .filters { display: grid; grid-template-columns: 1fr 1fr; gap: 0.8rem 1rem; }
+  .filters select { min-width: 0; width: 100%; }
+  #log thead { display: none; }
+  #log table, #log tbody { display: block; }
+  #log tr { display: grid; grid-template-columns: 1fr auto auto; gap: 0.35rem 1rem; padding-block: 0.9rem; border-bottom: 1px solid var(--rule); }
+  #log td { padding: 0; border: 0; width: auto; }
+  #log td.change, #log td.score, #log .stage td { grid-column: 1 / -1; width: auto; }
+  #log td.elo { grid-column: 1 / 3; }
+  #log .stage td { padding-top: 1.6rem; }
+}
+/* On wider screens the word is only in the head of the column. */
+.lines .end small { display: none; font-size: inherit; color: var(--quiet); }
+@media (max-width: 40rem) { .lines .end small { display: inline; } }

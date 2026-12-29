@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="Every change tested while building a chess engine, with its match result: what was kept, and what was not." />
+    <title>Chess engine: the experiments</title>
+    <link rel="icon" href="icon.svg" />
+    <link rel="stylesheet" href="style.css" />
+    <script type="module" src="log.js"></script>
+  </head>
+  <body>
+    <header class="top">
+      <a class="name" href="index.html">Chess Engine</a>
+      <a href="index.html">Story</a>
+      <a href="experiments.html" aria-current="page">Experiments</a>
+      <a class="out" href="https://chess-engine.calebhantech.workers.dev">Play it</a>
+      <a href="https://github.com/calebyhan/chess-engine">Code</a>
+    </header>
+
+    <main>
+      <section class="opening">
+        <h1>Every change that was tested</h1>
+        <p class="lead">A change stayed only if it won a match against the version before it. Rejected means the match showed no real gain. Undecided means the match ended before it could tell, so the change was left out.</p>
+        <form class="filters">
+          <label>Type<select name="type"><option value="">All</option><option>Search</option><option>Network</option><option>Tuning</option><option>Speed</option></select></label>
+          <label>Outcome<select name="outcome"><option value="">All</option><option value="kept">Kept</option><option value="not">Not kept</option></select></label>
+          <label>Order<select name="order"><option value="time">By stage</option><option value="best">Largest gain first</option><option value="worst">Largest loss first</option></select></label>
+          <output aria-live="polite"></output>
+        </form>
+      </section>
+      <section id="log">
+        <table>
+          <thead><tr><th class="change">Change</th><th class="score"><span class="key"><span class="w">Won</span><span>Drawn</span><span class="l">Lost</span></span></th><th class="elo">Elo gain</th><th>Outcome</th></tr></thead>
+          <tbody></tbody>
+        </table>
+        <noscript>This list needs JavaScript. The same results are in the <a href="https://github.com/calebyhan/chess-engine/blob/main/CHANGELOG.md">changelog</a>.</noscript>
+      </section>
+      <p class="note" style="margin-top: 2rem; max-width: 40rem">Elo measures strength: 10 points more means scoring about 51.4% against the old version. Gains can’t be added up, because each match had its own opponent and conditions. An outcome with a link leads to the commit.</p>
+    </main>
+
+    <footer class="bottom">
+      <p>Every figure comes from the <a href="https://github.com/calebyhan/chess-engine/blob/main/CHANGELOG.md">changelog</a>.</p>
+    </footer>
+  </body>
+</html>

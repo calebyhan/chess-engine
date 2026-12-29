@@ -7,6 +7,7 @@ played against itself. The engine itself uses no outside crates.
 This is our own estimate, not an official CCRL rating. [CHANGELOG.md](CHANGELOG.md) has the conditions and all results.
 
 [Play it in your browser](https://chess-engine.calebhantech.workers.dev), or on Lichess as [calebhan_bot](https://lichess.org/@/calebhan_bot).
+[How it was made](https://calebyhan.github.io/chess-engine/) tells the story, with every change that was tested.
 
 ## Build and run
 
@@ -60,6 +61,7 @@ failed are listed in the changelog too. It names branches such as `not-kept/...`
 | `scripts` | Builds, matches, training, and jobs for a Slurm cluster |
 | `lichess` | Playing on Lichess through [lichess-bot](https://github.com/lichess-bot-devs/lichess-bot) |
 | `web` | A web page to play the engine and analyse with it, all in the browser |
+| `site` | The site about how the engine was made, in plain HTML. `node site/check.mjs` checks its numbers against the changelog |
 
 ## License
 
