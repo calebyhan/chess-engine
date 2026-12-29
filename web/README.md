@@ -24,6 +24,11 @@ You need [Node](https://nodejs.org) 22 or later, Rust, and its WebAssembly targe
 In the browser's console, `await bench()` gives the node count and speed. The count must be 693959, as in the
 normal build.
 
+## Publish it
+
+Any host for plain files will do. On Cloudflare Pages, which is free, upload the contents of `dist` under
+Workers & Pages.
+
 ## How it works
 
 | File | Contents |
