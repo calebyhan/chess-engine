@@ -33,8 +33,11 @@ async function type(page, ...list) {
   }
 }
 const load = async (page, text) => {
+  if (!(await page.locator("#import-panel").evaluate((panel) => panel.open))) {
+    await page.locator("#import-panel summary").click();
+  }
   await page.fill("#text", text);
-  await page.click("#import button.main");
+  await page.click("#import button[type=submit]");
 };
 async function tapMove(page, from, to) {
   for (const name of [from, to]) {
@@ -46,6 +49,16 @@ async function tapMove(page, from, to) {
 const checks = {
   async "a game against the engine"() {
     const page = await open({ viewport: { width: 1280, height: 800 } });
+    await page.click("#settings");
+    await page.selectOption("#theme", "light");
+    assert.equal(await page.locator("html").getAttribute("data-theme"), "light");
+    await page.selectOption("#theme", "dark");
+    await page.locator("#settings-dialog button.primary").click();
+    await page.click("#flip");
+    await page.waitForFunction(() => document.getElementById("file-labels").firstElementChild.textContent === "h");
+    assert.equal(await page.locator("#top-player .player-name").textContent(), "You");
+    await page.click("#flip");
+    await page.waitForFunction(() => document.getElementById("file-labels").firstElementChild.textContent === "a");
     await tapMove(page, "e2", "e4");
     await page.waitForFunction(() => document.querySelectorAll("#moves button").length === 2);
     await status(page, "Your move");
@@ -64,9 +77,10 @@ const checks = {
     await page.click("#last");
     await page.click("#resign");
     await status(page, "Black wins");
-    await page.selectOption("#side", "b");
-    await page.selectOption("#level", { label: "Full strength" });
     await page.click("#new");
+    await page.selectOption("#side", "b");
+    await page.selectOption("#new-level", { label: "Full strength" });
+    await page.click("#start-game");
     await status(page, "Your move");
     assert.equal((await moves(page)).length, 1);
     // Taking back while the engine thinks.

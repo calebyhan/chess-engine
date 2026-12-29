@@ -1,4 +1,4 @@
-import "@fontsource-variable/archivo/wdth.css";
+import "@fontsource-variable/geist";
 import "cm-chessboard/assets/chessboard.css";
 import "cm-chessboard/assets/extensions/arrows/arrows.css";
 import "cm-chessboard/assets/extensions/markers/markers.css";
@@ -25,6 +25,7 @@ const board = new Chessboard($("board"), {
   style: {
     cssClass: "engine",
     pieces: { file: piecesUrl },
+    showCoordinates: false,
     animationDuration: matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 200,
   },
   extensions: [
@@ -74,9 +75,49 @@ function drawBoard(state) {
   if (state.canMove) board.enableMoveInput(onBoardInput, state.turn);
 }
 
+let requestedOrientation = "w";
+let orientationTask = Promise.resolve();
+
+function drawCoordinates() {
+  const white = board.getOrientation() === "w";
+  for (const [id, values] of [
+    ["rank-labels", white ? "87654321" : "12345678"],
+    ["file-labels", white ? "abcdefgh" : "hgfedcba"],
+  ]) {
+    $(id).replaceChildren(...Array.from(values, (value) => {
+      const label = document.createElement("span");
+      label.textContent = value;
+      return label;
+    }));
+  }
+  $("bar").classList.toggle("flipped", !white);
+}
+
 function flipTo(side) {
-  board.setOrientation(side);
-  $("bar").classList.toggle("flipped", side === "b");
+  requestedOrientation = side;
+  // The board library allows only one orientation change at a time.
+  orientationTask = orientationTask.then(async () => {
+    if (board.getOrientation() !== requestedOrientation) await board.setOrientation(requestedOrientation);
+    drawCoordinates();
+    drawPlayers(session.state);
+  });
+}
+
+function drawPlayers(state) {
+  const playing = state.mode === "play";
+  const bottom = board.getOrientation();
+  const top = bottom === "w" ? "b" : "w";
+  for (const [id, side] of [["top-player", top], ["bottom-player", bottom]]) {
+    const row = $(id);
+    const engine = playing && side !== state.player;
+    row.querySelector(".side-dot").dataset.side = side;
+    const icon = row.querySelector(".player-icon");
+    icon.toggleAttribute("hidden", !playing);
+    icon.querySelector("use").setAttribute("href", engine ? "#i-engine" : "#i-user");
+    row.querySelector(".player-name").textContent = playing ? (engine ? "Engine" : "You") : SIDES[side];
+    row.querySelector(".player-side").textContent = playing ? ` (${SIDES[side]})` : "";
+    if (engine && $("play").parentElement !== row) row.append($("play"));
+  }
 }
 
 // ---- Showing the state
@@ -135,17 +176,29 @@ function drawMoves({ moves, ply }) {
     }
     const button = document.createElement("button");
     button.textContent = move.san;
-    if (i === ply - 1) button.setAttribute("aria-current", "true");
+    button.setAttribute("aria-label", `${move.number}. ${SIDES[move.color]}: ${move.san}`);
+    if (i === ply - 1) {
+      button.setAttribute("aria-current", "true");
+      rows.get(move.number).classList.add("current-row");
+    }
     button.onclick = () => session.goTo(i + 1);
     rows.get(move.number).append(button);
   });
   // The rows share one grid, so a missing last move needs its place too.
   if (moves.at(-1)?.color === "w") [...rows.values()].at(-1).append(document.createElement("span"));
   const list = $("moves");
+  const hadFocus = list.contains(document.activeElement);
   list.replaceChildren(...rows.values());
+  $("empty-moves").hidden = moves.length > 0;
   const current = list.querySelector("[aria-current]");
   // Scrolls the list only, and never the page.
-  list.scrollTop = current ? current.offsetTop - list.offsetTop - list.clientHeight / 2 : 0;
+  if (current) {
+    const row = current.getBoundingClientRect();
+    list.scrollTop += row.top + row.height / 2 - list.getBoundingClientRect().top - list.clientHeight / 2;
+    if (hadFocus) current.focus({ preventScroll: true });
+  } else {
+    list.scrollTop = 0;
+  }
 }
 
 /** The state that is on the screen. */
@@ -158,15 +211,19 @@ function draw(state) {
   if (changed("moves", "ply")) drawMoves(state);
   if (changed("analysis", "result", "fen")) drawAnalysis(state);
   if (changed("player") && shown.player) flipTo(state.player);
+  if (changed("player", "mode")) drawPlayers(state);
 
   $("status").textContent = statusText(state);
   $("status").classList.toggle("error", !!state.error || state.engine === "unsupported");
+  $("turn-dot").dataset.side = state.turn;
   $("play-tab").setAttribute("aria-pressed", playing);
   $("analyse-tab").setAttribute("aria-pressed", !playing);
   for (const id of ["play", "play-actions"]) $(id).hidden = !playing;
-  for (const id of ["analysis", "import", "bar"]) $(id).hidden = playing;
+  for (const id of ["analysis", "import-panel", "bar"]) $(id).hidden = playing;
   $("level").value = state.level;
   $("toggle").textContent = state.analysing ? "Stop" : "Start";
+  $("move-count").textContent = `${state.ply} / ${state.moves.length}`;
+  $("move-count").setAttribute("aria-label", `Position ${state.ply} of ${state.moves.length}`);
   $("first").disabled = $("previous").disabled = state.ply === 0;
   $("next").disabled = $("last").disabled = state.ply === state.moves.length;
   $("take-back").disabled = !state.canTakeBack;
@@ -176,12 +233,49 @@ function draw(state) {
 
 // ---- Controls
 
-LEVELS.forEach(({ name }, i) => $("level").add(new Option(name, i)));
+// Older browsers that support the engine may not have native dialogs yet.
+let dialogOpener;
+function openDialog(dialog) {
+  if (typeof dialog.showModal === "function") {
+    dialog.showModal();
+    return;
+  }
+  dialogOpener = document.activeElement;
+  dialog.setAttribute("open", "");
+  dialog.classList.add("fallback-dialog");
+  document.body.classList.add("dialog-fallback-open");
+  dialog.querySelector("select").focus();
+}
+
+function closeDialog(dialog) {
+  if (!dialog.classList.contains("fallback-dialog")) {
+    dialog.close();
+    return;
+  }
+  dialog.removeAttribute("open");
+  dialog.classList.remove("fallback-dialog");
+  document.body.classList.remove("dialog-fallback-open");
+  dialogOpener?.focus();
+}
+
+LEVELS.forEach(({ name }, i) => {
+  $("level").add(new Option(name, i));
+  $("new-level").add(new Option(name, i));
+});
 $("level").onchange = () => session.setLevel(Number($("level").value));
 $("new").onclick = () => {
-  session.newGame({ player: $("side").value });
+  $("side").value = session.state.player;
+  $("new-level").value = session.state.level;
+  $("new-game-note").hidden = session.state.mode === "play" && !session.state.moves.length;
+  openDialog($("new-game-dialog"));
+};
+$("new-game-form").onsubmit = (event) => {
+  event.preventDefault();
+  session.newGame({ player: $("side").value, level: Number($("new-level").value) });
+  closeDialog($("new-game-dialog"));
   flipTo(session.state.player);
 };
+for (const id of ["cancel-game", "cancel-new"]) $(id).onclick = () => closeDialog($("new-game-dialog"));
 $("take-back").onclick = () => session.takeBack();
 $("resign").onclick = () => session.resign();
 $("play-tab").onclick = () => {
@@ -194,7 +288,7 @@ $("first").onclick = () => session.goTo(0);
 $("previous").onclick = () => session.goTo(session.state.ply - 1);
 $("next").onclick = () => session.goTo(session.state.ply + 1);
 $("last").onclick = () => session.goTo(session.state.moves.length);
-$("flip").onclick = () => flipTo(board.getOrientation() === "w" ? "b" : "w");
+$("flip").onclick = () => flipTo(requestedOrientation === "w" ? "b" : "w");
 $("clear").onclick = () => session.clear();
 $("type").onsubmit = (event) => {
   event.preventDefault();
@@ -228,6 +322,25 @@ for (const [id, text] of [
   };
 }
 addEventListener("keydown", (event) => {
+  const dialog = document.querySelector("dialog[open]");
+  if (dialog) {
+    if (dialog.classList.contains("fallback-dialog")) {
+      if (event.key === "Escape") closeDialog(dialog);
+      if (event.key === "Tab") {
+        const controls = [...dialog.querySelectorAll("button, select")];
+        const first = controls[0];
+        const last = controls.at(-1);
+        if (event.shiftKey && document.activeElement === first) {
+          event.preventDefault();
+          last.focus();
+        } else if (!event.shiftKey && document.activeElement === last) {
+          event.preventDefault();
+          first.focus();
+        }
+      }
+    }
+    return;
+  }
   if (event.target.closest?.("input, textarea, select, svg")) return;
   if (event.altKey || event.ctrlKey || event.metaKey) return;
   if (event.key === "ArrowLeft") session.goTo(session.state.ply - 1);
@@ -236,8 +349,34 @@ addEventListener("keydown", (event) => {
   event.preventDefault();
 });
 
-// ---- Start
+// ---- Appearance
+const systemTheme = matchMedia("(prefers-color-scheme: dark)");
+let theme = "dark";
+try {
+  const saved = localStorage.getItem("chess-engine-theme");
+  if (["dark", "light", "system"].includes(saved)) theme = saved;
+} catch {
+  // The page can still use a theme when storage is unavailable.
+}
+function drawTheme() {
+  document.documentElement.dataset.theme = theme === "system" ? (systemTheme.matches ? "dark" : "light") : theme;
+  $("theme").value = theme;
+}
+systemTheme.addEventListener("change", drawTheme);
+$("theme").onchange = () => {
+  theme = $("theme").value;
+  try { localStorage.setItem("chess-engine-theme", theme); } catch { /* Optional preference. */ }
+  drawTheme();
+};
+$("settings").onclick = () => openDialog($("settings-dialog"));
+$("settings-dialog").querySelector("form").onsubmit = (event) => {
+  event.preventDefault();
+  closeDialog($("settings-dialog"));
+};
 
+// ---- Start
+drawTheme();
+drawCoordinates();
 draw(session.state);
 session.subscribe(draw);
 session.start();

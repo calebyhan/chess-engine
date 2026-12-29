@@ -1,88 +1,182 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="dark">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="color-scheme" content="light dark" />
+    <meta name="color-scheme" content="dark light" />
     <meta name="description" content="Play and analyse with a chess engine that learned only from its own games. It runs entirely in your browser." />
     <title>Chess engine</title>
     <link rel="icon" href="./src/page/icon.svg" />
     <script type="module" src="./src/page/main.js"></script>
   </head>
   <body>
-    <header>
-      <h1>Chess engine</h1>
-      <p>It learned chess only by playing itself, and it runs entirely in your browser.</p>
-      <a href="https://github.com/calebyhan/chess-engine">Source code</a>
+    <svg class="icon-sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <symbol id="i-play" viewBox="0 0 24 24"><path d="m8 5 12 7-12 7z" /></symbol>
+      <symbol id="i-analysis" viewBox="0 0 24 24"><path d="M5 19V12M12 19V5M19 19V9" /></symbol>
+      <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></symbol>
+      <symbol id="i-settings" viewBox="0 0 24 24"><path d="M10 3h4l.7 2.3 2 .9 2.2-.8 2 3.5-1.7 1.7v2.8l1.7 1.7-2 3.5-2.2-.8-2 .9L14 21h-4l-.7-2.3-2-.9-2.2.8-2-3.5 1.7-1.7v-2.8L3.1 8.9l2-3.5 2.2.8 2-.9Z" /><circle cx="12" cy="12" r="3" /></symbol>
+      <symbol id="i-engine" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2" /><rect x="9" y="9" width="6" height="6" rx="1" /><path d="M9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3" /></symbol>
+      <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4" /><path d="M4 21v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2Z" /></symbol>
+      <symbol id="i-swap" viewBox="0 0 24 24"><path d="M7 7h13m-4-4 4 4-4 4M17 17H4m4-4-4 4 4 4" /></symbol>
+      <symbol id="i-first" viewBox="0 0 24 24"><path d="M5 5v14m13-1-8-6 8-6z" /></symbol>
+      <symbol id="i-prev" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6" /></symbol>
+      <symbol id="i-next" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6" /></symbol>
+      <symbol id="i-last" viewBox="0 0 24 24"><path d="M19 5v14M6 6l8 6-8 6z" /></symbol>
+      <symbol id="i-return" viewBox="0 0 24 24"><path d="M20 5v8a3 3 0 0 1-3 3H4m5-5-5 5 5 5" /></symbol>
+      <symbol id="i-undo" viewBox="0 0 24 24"><path d="m8 5-5 5 5 5M3 10h12a5 5 0 0 1 0 10h-3" /></symbol>
+      <symbol id="i-flag" viewBox="0 0 24 24"><path d="M5 21V4m0 1c5-4 9 4 14 0v11c-5 4-9-4-14 0" /></symbol>
+      <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6" /></symbol>
+      <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18" /></symbol>
+      <symbol id="i-import" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M5 17v4h14v-4" /></symbol>
+    </svg>
+
+    <header class="app-header">
+      <div class="header-inner">
+        <h1 class="brand"><img src="./src/page/icon.svg" alt="" width="26" height="26" />Chess Engine</h1>
+        <div class="tabs" role="group" aria-label="Mode">
+          <button id="play-tab" aria-pressed="true"><svg aria-hidden="true" class="icon"><use href="#i-play" /></svg>Play</button>
+          <button id="analyse-tab" aria-pressed="false"><svg aria-hidden="true" class="icon"><use href="#i-analysis" /></svg>Analysis</button>
+        </div>
+        <div class="header-actions">
+          <button id="new" class="new-game" aria-haspopup="dialog"><svg aria-hidden="true" class="icon"><use href="#i-plus" /></svg>New game</button>
+          <button id="settings" class="icon-button" aria-label="Settings" title="Settings" aria-haspopup="dialog"><svg aria-hidden="true" class="icon"><use href="#i-settings" /></svg></button>
+        </div>
+      </div>
     </header>
-    <main>
-      <section class="table" aria-label="Board">
-        <div id="bar" role="img" hidden><div></div></div>
-        <div id="board"></div>
-      </section>
-      <section class="panel" aria-label="Game">
-        <div class="tabs" role="group" aria-label="What to do">
-          <button id="play-tab" aria-pressed="true">Play</button>
-          <button id="analyse-tab" aria-pressed="false">Analyse</button>
-        </div>
 
-        <p id="status" role="status"></p>
-
-        <div id="play" class="settings">
-          <label>Level <select id="level"></select></label>
-          <label>You play
-            <select id="side">
-              <option value="w">White</option>
-              <option value="b">Black</option>
-              <option value="random">Either</option>
-            </select>
-          </label>
-          <button id="new" class="main">New game</button>
-        </div>
-
-        <div id="analysis" hidden>
-          <div class="score"><strong id="score">–</strong><span id="depth"></span>
-            <button id="toggle">Stop</button>
+    <main class="workspace">
+      <section class="board-workspace" aria-label="Board">
+        <div class="board-stack">
+          <div id="top-player" class="player-row">
+            <span class="side-dot" aria-hidden="true"></span>
+            <svg aria-hidden="true" class="icon player-icon"><use href="#i-engine" /></svg>
+            <span class="player-name">Engine</span>
+            <span class="player-side visually-hidden"> (Black)</span>
+            <div id="play" class="level-control">
+              <label class="visually-hidden" for="level">Difficulty</label>
+              <select id="level"></select>
+              <svg aria-hidden="true" class="icon"><use href="#i-chevron" /></svg>
+            </div>
           </div>
+
+          <div class="table">
+            <div id="bar" role="img" hidden><div></div></div>
+            <div id="rank-labels" class="rank-labels" aria-hidden="true"></div>
+            <div id="board"></div>
+            <div id="file-labels" class="file-labels" aria-hidden="true"></div>
+          </div>
+
+          <div id="bottom-player" class="player-row">
+            <span class="side-dot" aria-hidden="true"></span>
+            <svg aria-hidden="true" class="icon player-icon"><use href="#i-user" /></svg>
+            <span class="player-name">You</span>
+            <span class="player-side visually-hidden"> (White)</span>
+          </div>
+
+          <div class="steps" role="group" aria-label="Board controls">
+            <button id="flip" title="Flip board" aria-label="Flip board"><svg aria-hidden="true" class="icon"><use href="#i-swap" /></svg><span>Flip</span></button>
+            <div class="step-group">
+              <button id="first" aria-label="First position" title="First position"><svg aria-hidden="true" class="icon"><use href="#i-first" /></svg></button>
+              <button id="previous" aria-label="Previous move" title="Previous move"><svg aria-hidden="true" class="icon"><use href="#i-prev" /></svg></button>
+              <span id="move-count" class="move-count" aria-label="Position 0 of 0">0 / 0</span>
+              <button id="next" aria-label="Next move" title="Next move"><svg aria-hidden="true" class="icon"><use href="#i-next" /></svg></button>
+              <button id="last" aria-label="Last position" title="Last position"><svg aria-hidden="true" class="icon"><use href="#i-last" /></svg></button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel" aria-label="Game">
+        <div class="game-status">
+          <span id="turn-dot" class="side-dot" aria-hidden="true"></span>
+          <p id="status" role="status"></p>
+        </div>
+
+        <div id="analysis" class="analysis" hidden>
+          <div class="analysis-heading">
+            <h2>Evaluation</h2>
+            <button id="toggle" class="quiet-button">Stop</button>
+          </div>
+          <div class="score"><strong id="score">–</strong><span id="depth"></span></div>
           <p id="line"></p>
         </div>
 
-        <ol id="moves" aria-label="Moves"></ol>
-        <div class="steps">
-          <button id="first" aria-label="First position">⏮</button>
-          <button id="previous" aria-label="Previous move">◀</button>
-          <button id="next" aria-label="Next move">▶</button>
-          <button id="last" aria-label="Last position">⏭</button>
-          <button id="flip">Flip board</button>
-        </div>
-        <form id="type">
-          <label for="typed">Type a move</label>
-          <input id="typed" placeholder="Nf3" autocomplete="off" autocapitalize="off" spellcheck="false" />
-          <button>Play it</button>
-        </form>
-
-        <div id="play-actions" class="actions">
-          <button id="take-back">Take back</button>
-          <button id="resign">Resign</button>
-        </div>
-
-        <form id="import" hidden>
-          <label for="text">FEN or PGN</label>
-          <textarea id="text" rows="4" spellcheck="false"></textarea>
-          <p id="import-error" role="alert"></p>
-          <div class="actions">
-            <button class="main">Load</button>
-            <button type="button" id="clear">Start position</button>
-            <button type="button" id="copy-fen">Copy FEN</button>
-            <button type="button" id="copy-pgn">Copy PGN</button>
+        <div class="move-history">
+          <div class="move-header">
+            <h2>Moves</h2>
+            <span>White</span><span>Black</span>
           </div>
-        </form>
+          <ol id="moves" aria-label="Moves"></ol>
+          <p id="empty-moves" class="empty-moves">Moves will appear here as you play.</p>
+        </div>
+
+        <div class="panel-tools">
+          <form id="type">
+            <label class="visually-hidden" for="typed">Type a move</label>
+            <input id="typed" placeholder="Enter move (e.g. Nf3, O-O)" autocomplete="off" autocapitalize="off" spellcheck="false" />
+            <button type="submit" aria-label="Play typed move" title="Play typed move"><svg aria-hidden="true" class="icon"><use href="#i-return" /></svg></button>
+          </form>
+
+          <div id="play-actions" class="actions play-actions">
+            <button id="take-back"><svg aria-hidden="true" class="icon"><use href="#i-undo" /></svg>Take back</button>
+            <button id="resign"><svg aria-hidden="true" class="icon"><use href="#i-flag" /></svg>Resign</button>
+          </div>
+
+          <details id="import-panel" class="import-panel" hidden>
+            <summary><svg aria-hidden="true" class="icon"><use href="#i-import" /></svg>Import / export<svg aria-hidden="true" class="icon disclosure-icon"><use href="#i-chevron" /></svg></summary>
+            <form id="import">
+              <label for="text">FEN or PGN</label>
+              <textarea id="text" rows="3" spellcheck="false" placeholder="Paste a position or game"></textarea>
+              <p id="import-error" role="alert"></p>
+              <div class="actions">
+                <button type="submit" class="primary">Load</button>
+                <button type="button" id="clear">Start position</button>
+                <button type="button" id="copy-fen">Copy FEN</button>
+                <button type="button" id="copy-pgn">Copy PGN</button>
+              </div>
+            </form>
+          </details>
+        </div>
       </section>
     </main>
-    <footer>
-      Pieces by <a href="https://commons.wikimedia.org/wiki/Category:SVG_chess_pieces/Standard">Cburnett and Rfc1394</a>,
-      changed for <a href="https://github.com/shaack/cm-chessboard">cm-chessboard</a>,
-      <a href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a>
+
+    <footer class="footer">
+      <a href="https://github.com/calebyhan/chess-engine">Source code</a>
+      <span>Pieces by <a href="https://commons.wikimedia.org/wiki/Category:SVG_chess_pieces/Standard">Cburnett and Rfc1394</a>,
+        adapted for <a href="https://github.com/shaack/cm-chessboard">cm-chessboard</a>,
+        <a href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a></span>
     </footer>
+
+    <dialog id="new-game-dialog" role="dialog" aria-modal="true" aria-labelledby="new-game-title">
+      <form id="new-game-form">
+        <div class="dialog-title">
+          <h2 id="new-game-title">New game</h2>
+          <button id="cancel-new" class="icon-button" type="button" aria-label="Close new game"><svg aria-hidden="true" class="icon"><use href="#i-close" /></svg></button>
+        </div>
+        <label class="field" for="new-level">Difficulty<select id="new-level"></select></label>
+        <label class="field" for="side">You play
+          <select id="side"><option value="w">White</option><option value="b">Black</option><option value="random">Random</option></select>
+        </label>
+        <p id="new-game-note" class="dialog-note" hidden>Starting a new game replaces the current position and moves.</p>
+        <div class="dialog-actions">
+          <button id="cancel-game" type="button">Cancel</button>
+          <button id="start-game" type="submit" class="primary">Start game</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="settings-dialog" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+      <form method="dialog">
+        <div class="dialog-title">
+          <h2 id="settings-title">Settings</h2>
+          <button class="icon-button" aria-label="Close settings"><svg aria-hidden="true" class="icon"><use href="#i-close" /></svg></button>
+        </div>
+        <label class="field" for="theme">Appearance
+          <select id="theme"><option value="dark">Dark</option><option value="light">Light</option><option value="system">System</option></select>
+        </label>
+        <p class="dialog-note">The engine learned chess by playing itself and runs entirely in your browser.</p>
+        <div class="dialog-actions"><button class="primary">Done</button></div>
+      </form>
+    </dialog>
   </body>
 </html>

@@ -13,7 +13,7 @@
     "test:page": "node tests/page.mjs"
   },
   "dependencies": {
-    "@fontsource-variable/archivo": "^6.0.1",
+    "@fontsource-variable/geist": "^6.0.1",
     "chess.js": "^1.4.0",
     "cm-chessboard": "^8.15.8"
   },
