@@ -10,7 +10,7 @@ It plays on Lichess as [calebhan_bot](https://lichess.org/@/calebhan_bot).
 
 ## Build and run
 
-You need [Rust](https://rustup.rs) 1.85 or newer. The network is part of the repository and gets built
+You need a recent [Rust](https://rustup.rs). It was built with 1.100.1, and older versions are untested. The network is part of the repository and gets built
 into the program, so there is nothing else to download.
 
     cargo build --release
