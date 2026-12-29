@@ -47,6 +47,19 @@ async function tapMove(page, from, to) {
 }
 
 const checks = {
+  async "the appearance of the system, until one is chosen"() {
+    const page = await open({ colorScheme: "light" });
+    const theme = () => page.locator("html").getAttribute("data-theme");
+    assert.equal(await theme(), "light");
+    assert.equal(await page.locator("#theme").inputValue(), "system");
+    await page.emulateMedia({ colorScheme: "dark" });
+    await page.waitForFunction(() => document.documentElement.dataset.theme === "dark");
+    await page.click("#settings");
+    await page.selectOption("#theme", "light");
+    await page.reload();
+    assert.equal(await theme(), "light");
+    return page;
+  },
   async "a game against the engine"() {
     const page = await open({ viewport: { width: 1280, height: 800 } });
     await page.click("#settings");
@@ -78,8 +91,8 @@ const checks = {
     await page.click("#resign");
     await status(page, "Black wins");
     await page.click("#new");
-    await page.selectOption("#side", "b");
-    await page.selectOption("#new-level", { label: "Full strength" });
+    await page.click("#new-side label:has([value=b])");
+    await page.getByLabel("Full strength").check({ force: true });
     await page.click("#start-game");
     await status(page, "Your move");
     assert.equal((await moves(page)).length, 1);

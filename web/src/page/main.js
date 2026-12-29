@@ -1,4 +1,5 @@
-import "@fontsource-variable/geist";
+import "@fontsource-variable/libre-franklin";
+import "@fontsource-variable/source-serif-4";
 import "cm-chessboard/assets/chessboard.css";
 import "cm-chessboard/assets/extensions/arrows/arrows.css";
 import "cm-chessboard/assets/extensions/markers/markers.css";
@@ -110,10 +111,6 @@ function drawPlayers(state) {
   for (const [id, side] of [["top-player", top], ["bottom-player", bottom]]) {
     const row = $(id);
     const engine = playing && side !== state.player;
-    row.querySelector(".side-dot").dataset.side = side;
-    const icon = row.querySelector(".player-icon");
-    icon.toggleAttribute("hidden", !playing);
-    icon.querySelector("use").setAttribute("href", engine ? "#i-engine" : "#i-user");
     row.querySelector(".player-name").textContent = playing ? (engine ? "Engine" : "You") : SIDES[side];
     row.querySelector(".player-side").textContent = playing ? ` (${SIDES[side]})` : "";
     if (engine && $("play").parentElement !== row) row.append($("play"));
@@ -151,12 +148,17 @@ function drawAnalysis({ analysis, result }) {
   }
   $("score").textContent = score;
   $("bar").firstElementChild.style.height = `${share * 100}%`;
+  $("bar").style.setProperty("--share", `${share * 100}%`);
   $("bar").setAttribute("aria-label", `Evaluation for White: ${score}`);
   const millions = (analysis?.nodes ?? 0) / 1e6;
   $("depth").textContent = analysis
     ? `Depth ${analysis.depth}, ${millions.toFixed(millions < 10 ? 1 : 0)} million positions${analysis.finished ? ", finished" : ""}`
     : "";
-  $("line").textContent = analysis ? lineText(analysis.line.slice(0, 12)) : "";
+  // The first move is the one the arrow shows, so it has the same colour.
+  const [, number = "", move = "", rest = ""] = /^(\S+\s)(\S+)(.*)$/.exec(analysis ? lineText(analysis.line.slice(0, 10)) : "") ?? [];
+  const first = document.createElement("b");
+  first.textContent = move;
+  $("line").replaceChildren(number, first, rest);
   board.removeArrows();
   const best = analysis?.line[0];
   if (best) board.addArrow(BEST_MOVE, best.from, best.to);
@@ -215,7 +217,6 @@ function draw(state) {
 
   $("status").textContent = statusText(state);
   $("status").classList.toggle("error", !!state.error || state.engine === "unsupported");
-  $("turn-dot").dataset.side = state.turn;
   $("play-tab").setAttribute("aria-pressed", playing);
   $("analyse-tab").setAttribute("aria-pressed", !playing);
   for (const id of ["play", "play-actions"]) $(id).hidden = !playing;
@@ -244,7 +245,7 @@ function openDialog(dialog) {
   dialog.setAttribute("open", "");
   dialog.classList.add("fallback-dialog");
   document.body.classList.add("dialog-fallback-open");
-  dialog.querySelector("select").focus();
+  dialog.querySelector("select, input:checked").focus();
 }
 
 function closeDialog(dialog) {
@@ -260,28 +261,55 @@ function closeDialog(dialog) {
 
 LEVELS.forEach(({ name }, i) => {
   $("level").add(new Option(name, i));
-  $("new-level").add(new Option(name, i));
 });
+/** One of the choices in the New game window: a radio button that shows only its label. */
+function addChoice(group, name, value, text, ...pictures) {
+  const label = document.createElement("label");
+  const input = document.createElement("input");
+  Object.assign(input, { type: "radio", name, value, className: "visually-hidden" });
+  const caption = document.createElement("span");
+  caption.textContent = text;
+  label.append(input, ...pictures, caption);
+  $(group).append(label);
+}
+/** A square of the board with the king of each given side. Two kings share the square, half each. */
+function kingSquare(...sides) {
+  const square = document.createElement("span");
+  square.className = `king-square ${sides.join("")}`;
+  for (const side of sides) {
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("viewBox", "4 4 32 32");
+    svg.setAttribute("aria-hidden", "true");
+    const use = document.createElementNS("http://www.w3.org/2000/svg", "use");
+    use.setAttribute("href", `${piecesUrl}#${side}k`);
+    svg.append(use);
+    square.append(svg);
+  }
+  return square;
+}
+addChoice("new-side", "side", "w", "White", kingSquare("w"));
+addChoice("new-side", "side", "random", "Random", kingSquare("w", "b"));
+addChoice("new-side", "side", "b", "Black", kingSquare("b"));
+LEVELS.forEach(({ name }, i) => addChoice("new-level", "level", i, name));
+const choices = $("new-game-form").elements;
+
 $("level").onchange = () => session.setLevel(Number($("level").value));
 $("new").onclick = () => {
-  $("side").value = session.state.player;
-  $("new-level").value = session.state.level;
-  $("new-game-note").hidden = session.state.mode === "play" && !session.state.moves.length;
+  choices.side.value = session.state.player;
+  choices.level.value = session.state.level;
+  $("new-game-note").hidden = !session.state.moves.length;
   openDialog($("new-game-dialog"));
 };
 $("new-game-form").onsubmit = (event) => {
   event.preventDefault();
-  session.newGame({ player: $("side").value, level: Number($("new-level").value) });
+  session.newGame({ player: choices.side.value, level: Number(choices.level.value) });
   closeDialog($("new-game-dialog"));
   flipTo(session.state.player);
 };
-for (const id of ["cancel-game", "cancel-new"]) $(id).onclick = () => closeDialog($("new-game-dialog"));
+$("cancel-new").onclick = () => closeDialog($("new-game-dialog"));
 $("take-back").onclick = () => session.takeBack();
 $("resign").onclick = () => session.resign();
-$("play-tab").onclick = () => {
-  session.setMode("play");
-  $("side").value = session.state.player;
-};
+$("play-tab").onclick = () => session.setMode("play");
 $("analyse-tab").onclick = () => session.setMode("analyse");
 $("toggle").onclick = () => session.setAnalysing(!session.state.analysing);
 $("first").onclick = () => session.goTo(0);
@@ -327,7 +355,7 @@ addEventListener("keydown", (event) => {
     if (dialog.classList.contains("fallback-dialog")) {
       if (event.key === "Escape") closeDialog(dialog);
       if (event.key === "Tab") {
-        const controls = [...dialog.querySelectorAll("button, select")];
+        const controls = [...dialog.querySelectorAll("button, select, input:checked")];
         const first = controls[0];
         const last = controls.at(-1);
         if (event.shiftKey && document.activeElement === first) {
@@ -351,7 +379,7 @@ addEventListener("keydown", (event) => {
 
 // ---- Appearance
 const systemTheme = matchMedia("(prefers-color-scheme: dark)");
-let theme = "dark";
+let theme = "system";
 try {
   const saved = localStorage.getItem("chess-engine-theme");
   if (["dark", "light", "system"].includes(saved)) theme = saved;
