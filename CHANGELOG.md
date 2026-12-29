@@ -395,6 +395,17 @@ CCRL's own testers put engines on their lists, and they choose which. No formal 
 found. Authors usually publish a release and announce it on TalkChess, so the engine would have to be public.
 Conditions of the Blitz list: <https://computerchess.org.uk/ccrl/404/about.html>.
 
+### Cleaned up (2026-12-28)
+
+With Caleb's approval, these were deleted for good, as the engine is final:
+
+- **Longleaf:** the shuffled training files, all training checkpoints except the last one of
+  `r345678s-h1536-LMK-400`, the games scored again by the teacher, and the teacher's Python environment.
+- **PC:** `run-1`, `run-2`, the two trial runs, the copies of held-out Longleaf tasks, the training checkpoints and
+  the build folder. So the network `first` and the errors on `run-2` can no longer be reproduced from their data.
+
+Kept: every finished network, and the training games as first played on Longleaf (123 GB).
+
 ## Phase 7: play on Lichess (2026-12-25)
 
 The engine connects through lichess-bot 2026.12.22.1 (`3049dc9`, AGPL 3.0, used
