@@ -72,7 +72,7 @@ change it with the page. The others stay as they are.
 tests pass, it publishes:
 
 - `main` becomes the live site.
-- Every other branch gets a preview at its own public address, which is at the end of the workflow's log.
+- Every other branch gets a preview at its own public address, which is in the summary of the run.
 
 It needs two secrets, under Settings, Secrets and variables, Actions on GitHub. Without them it only tests.
 
