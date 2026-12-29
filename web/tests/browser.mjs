@@ -92,10 +92,10 @@ const checks = {
     assert.deepEqual(await moves(page), ["a8=N"]);
     await page.click("#previous");
     await tapMove(page, "e1", "g1");
-    await page.waitForFunction(() => document.querySelector("#moves button").textContent === "O-O");
+    await page.waitForFunction(() => document.querySelector("#moves button")?.textContent === "O-O");
     await load(page, "4k3/8/8/8/4pP2/8/8/4K3 b - f3 0 1");
     await tapMove(page, "e4", "f3");
-    await page.waitForFunction(() => document.querySelector("#moves button").textContent === "exf3");
+    await page.waitForFunction(() => document.querySelector("#moves button")?.textContent === "exf3");
     await load(page, "nonsense");
     assert.match(await page.textContent("#import-error"), /not a FEN|No moves/);
     await load(page, "1. e4 e5 2. Bc4 Nc6 3. Qh5 Nf6 4. Qxf7#");
