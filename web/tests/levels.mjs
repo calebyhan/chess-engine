@@ -1,12 +1,12 @@
 // Lets neighbouring levels play each other: node tests/levels.mjs [games]
 import { readFile } from "node:fs/promises";
 import { Chess } from "chess.js";
-import { ending } from "../src/game.js";
-import { LEVELS } from "../src/levels.js";
-import { startEngine } from "../src/wasm.js";
+import { ending } from "../src/core/game.js";
+import { LEVELS } from "../src/core/levels.js";
+import { startEngine } from "../src/core/wasm.js";
 
 const games = Number(process.argv[2] ?? 20);
-const module = await WebAssembly.compile(await readFile(new URL("../src/engine.wasm", import.meta.url)));
+const module = await WebAssembly.compile(await readFile(new URL("../src/core/engine.wasm", import.meta.url)));
 
 async function match(strong, weak) {
   let answer;

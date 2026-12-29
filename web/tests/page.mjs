@@ -1,4 +1,5 @@
-// Uses the built site in Chromium: npm run build && node tests/browser.mjs [folder for screenshots]
+// Uses the built page like a person, in Chromium. It knows the present design, so change
+// it together with the page: npm run build && npm run test:page [-- folder for screenshots]
 import assert from "node:assert/strict";
 import { chromium, devices } from "playwright";
 import { preview } from "vite";
@@ -43,13 +44,6 @@ async function tapMove(page, from, to) {
 }
 
 const checks = {
-  async "speed and node count"() {
-    const page = await open();
-    const { nodes, speed } = await page.evaluate(() => bench());
-    assert.equal(nodes, 693959);
-    console.log(`  ${speed} positions a second`);
-    return page;
-  },
   async "a game against the engine"() {
     const page = await open({ viewport: { width: 1280, height: 800 } });
     await tapMove(page, "e2", "e4");

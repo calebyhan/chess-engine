@@ -21,6 +21,6 @@ try {
   process.exit(1);
 }
 const from = path("../engine/target/wasm32-wasip1/release/chess_engine_web.wasm");
-const to = path("../src/engine.wasm");
+const to = path("../src/core/engine.wasm");
 copyFileSync(from, to);
-console.log(`src/engine.wasm: ${(statSync(to).size / 1e6).toFixed(1)} MB`);
+console.log(`src/core/engine.wasm: ${(statSync(to).size / 1e6).toFixed(1)} MB`);

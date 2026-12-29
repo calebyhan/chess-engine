@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { GameLine, ending } from "../src/game.js";
-import { formatScore, forWhite, parseLine, whiteShare } from "../src/uci.js";
+import { GameLine, ending } from "../src/core/game.js";
+import { formatScore, forWhite, parseLine, whiteShare } from "../src/core/uci.js";
 
 const play = (...moves) => {
   const game = new GameLine();

@@ -8,9 +8,6 @@ const SIMD_TEST = new Uint8Array([
   253, 98, 11,
 ]);
 
-export const isSupported = () =>
-  typeof WebAssembly === "object" && WebAssembly.validate(SIMD_TEST);
-
 async function download(onProgress) {
   const response = await fetch(engineUrl);
   if (!response.ok) throw new Error(`the server answered ${response.status}`);
@@ -32,6 +29,11 @@ export class Engine {
   #worker;
   /** The running search, if any. */
   #search;
+
+  /** Whether this browser can run the engine. */
+  isSupported() {
+    return typeof WebAssembly === "object" && WebAssembly.validate(SIMD_TEST);
+  }
 
   /** `onProgress` is told how many bytes have arrived. */
   async load(onProgress) {

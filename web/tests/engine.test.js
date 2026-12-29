@@ -2,10 +2,10 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { test } from "node:test";
-import { LEVELS } from "../src/levels.js";
-import { startEngine } from "../src/wasm.js";
+import { LEVELS } from "../src/core/levels.js";
+import { startEngine } from "../src/core/wasm.js";
 
-const module = await WebAssembly.compile(await readFile(new URL("../src/engine.wasm", import.meta.url)));
+const module = await WebAssembly.compile(await readFile(new URL("../src/core/engine.wasm", import.meta.url)));
 const START = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 
 async function start() {
