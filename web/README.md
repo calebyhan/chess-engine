@@ -26,8 +26,9 @@ normal build.
 
 ## Publish it
 
-Any host for plain files will do. On Cloudflare Pages, which is free, upload the contents of `dist` under
-Workers & Pages.
+The site is at <https://chess-engine.calebhantech.workers.dev>, on Cloudflare, where files like these are free
+to serve. To update it, build it and upload the contents of `dist` to the Worker `chess-engine` in Cloudflare's
+dashboard.
 
 ## How it works
 

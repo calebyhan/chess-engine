@@ -6,7 +6,7 @@ played against itself. The engine itself uses no outside crates.
 **Strength:** about 3608 on the CCRL Blitz scale, from 4,000 games against ten engines that CCRL rates.
 This is our own estimate, not an official CCRL rating. [CHANGELOG.md](CHANGELOG.md) has the conditions and all results.
 
-It plays on Lichess as [calebhan_bot](https://lichess.org/@/calebhan_bot).
+[Play it in your browser](https://chess-engine.calebhantech.workers.dev), or on Lichess as [calebhan_bot](https://lichess.org/@/calebhan_bot).
 
 ## Build and run
 
