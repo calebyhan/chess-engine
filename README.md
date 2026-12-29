@@ -60,4 +60,6 @@ failed are listed in the changelog too. It names branches such as `not-kept/...`
 | `scripts` | Builds, matches, training, and jobs for a Slurm cluster |
 | `lichess` | Playing on Lichess through [lichess-bot](https://github.com/lichess-bot-devs/lichess-bot) |
 
-[CHESS_ENGINE_PLAN.md](CHESS_ENGINE_PLAN.md) is the plan the project followed.
+## License
+
+MIT, see [LICENSE](LICENSE).
