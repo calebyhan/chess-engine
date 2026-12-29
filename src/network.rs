@@ -302,8 +302,20 @@ pub fn arranged(order: &[usize]) -> Vec<u8> {
     bytes
 }
 
+/// `a * b + c`. WebAssembly has no exact form of this in one instruction, and the
+/// call that replaces it is slow, so there the product is rounded too.
+#[cfg(any(test, not(all(target_feature = "avx2", target_feature = "fma"))))]
+#[inline(always)]
+fn multiply_add(a: f32, b: f32, c: f32) -> f32 {
+    if cfg!(target_arch = "wasm32") {
+        a * b + c
+    } else {
+        a.mul_add(b, c)
+    }
+}
+
 /// Clamps the hidden layer and multiplies its first half by its second.
-#[cfg(any(test, not(target_feature = "avx2")))]
+#[cfg(any(test, not(any(target_feature = "avx2", target_feature = "simd128"))))]
 fn multiply_halves_plain(values: &Hidden, products: &mut [u8]) {
     let (a, b) = values.split_at(HIDDEN / 2);
     for ((product, &a), &b) in products.iter_mut().zip(a).zip(b) {
@@ -313,7 +325,7 @@ fn multiply_halves_plain(values: &Hidden, products: &mut [u8]) {
 }
 
 /// The weighted sums of the products for the second layer.
-#[cfg(any(test, not(target_feature = "avx2")))]
+#[cfg(any(test, not(any(target_feature = "avx2", target_feature = "simd128"))))]
 fn second_layer_plain(products: &Products, weights: &SecondWeights) -> [i32; SECOND] {
     let mut sums = [0; SECOND];
     for (four, weights) in products.0.as_chunks::<4>().0.iter().zip(weights) {
@@ -334,17 +346,22 @@ fn small_layers_plain(sums: &[i32; SECOND], bucket: usize) -> f32 {
     // Inputs with even and odd numbers are added up apart.
     let mut third = [NETWORK.third_bias[bucket], [0.0; THIRD]];
     for (i, &sum) in sums.iter().enumerate() {
-        let x = activate((sum as f32).mul_add(SUM_SCALE, NETWORK.second_bias[bucket][i]));
+        let x = activate(multiply_add(
+            sum as f32,
+            SUM_SCALE,
+            NETWORK.second_bias[bucket][i],
+        ));
         for (sum, w) in third[i % 2]
             .iter_mut()
             .zip(&NETWORK.third_weights[bucket][i])
         {
-            *sum = x.mul_add(*w, *sum);
+            *sum = multiply_add(x, *w, *sum);
         }
     }
     let mut output = [0.0; 8];
     for (i, w) in NETWORK.output_weights[bucket].iter().enumerate() {
-        output[i % 8] = activate(third[0][i] + third[1][i]).mul_add(*w, output[i % 8]);
+        let x = activate(third[0][i] + third[1][i]);
+        output[i % 8] = multiply_add(x, *w, output[i % 8]);
     }
     output.iter().sum::<f32>() + NETWORK.output_bias[bucket]
 }
@@ -399,7 +416,7 @@ fn small_layers(sums: &[i32; SECOND], bucket: usize) -> f32 {
     }
 }
 
-#[cfg(not(target_feature = "avx2"))]
+#[cfg(not(any(target_feature = "avx2", target_feature = "simd128")))]
 use {multiply_halves_plain as multiply_halves, second_layer_plain as second_layer};
 
 /// The same as `multiply_halves_plain`, 32 values at a time.
@@ -494,6 +511,69 @@ fn second_layer(products: &Products, weights: &SecondWeights) -> [i32; SECOND] {
         let mut sums = [0; SECOND];
         _mm256_storeu_si256(sums.as_mut_ptr().cast(), low);
         _mm256_storeu_si256(sums.as_mut_ptr().add(8).cast(), high);
+        sums
+    }
+}
+
+/// The same as `multiply_halves_plain`, 16 values at a time, for WebAssembly.
+#[cfg(target_feature = "simd128")]
+#[inline]
+fn multiply_halves(values: &Hidden, products: &mut [u8]) {
+    use std::arch::wasm32::*;
+    assert_eq!(products.len(), HIDDEN / 2);
+    const { assert!(HIDDEN.is_multiple_of(32)) };
+    // SAFETY: both hold a whole number of vectors. The loads and stores do not
+    // need alignment.
+    unsafe {
+        let (zero, one) = (i16x8_splat(0), i16x8_splat(HIDDEN_ONE));
+        let product = |i: usize| {
+            let a = v128_load(values.as_ptr().add(i).cast());
+            let b = v128_load(values.as_ptr().add(HIDDEN / 2 + i).cast());
+            let a = i16x8_min(i16x8_max(a, zero), one);
+            // Rounds and treats negative values like the version for AVX2.
+            i16x8_q15mulr_sat(i16x8_shl(a, 6), i16x8_min(b, one))
+        };
+        for i in (0..HIDDEN / 2).step_by(16) {
+            let bytes = u8x16_narrow_i16x8(product(i), product(i + 8));
+            v128_store(products.as_mut_ptr().add(i).cast(), bytes);
+        }
+    }
+}
+
+/// The same as `second_layer_plain`, but it skips products that are all zero.
+#[cfg(target_feature = "simd128")]
+#[inline]
+fn second_layer(products: &Products, weights: &SecondWeights) -> [i32; SECOND] {
+    use std::arch::wasm32::*;
+    const { assert!(HIDDEN.is_multiple_of(16) && SECOND == 16) };
+    // SAFETY: `Products` is aligned and holds a whole number of vectors, and the
+    // weights of four products are four vectors.
+    unsafe {
+        let mut parts = [i32x4_splat(0); 4];
+        for start in (0..HIDDEN / 4).step_by(4) {
+            let bytes = v128_load(products.0.as_ptr().add(4 * start).cast());
+            let mut used = i32x4_bitmask(i32x4_gt(bytes, i32x4_splat(0)));
+            while used != 0 {
+                let four = start + used.trailing_zeros() as usize;
+                used &= used - 1;
+                let p = i32x4_splat(products.0.as_ptr().cast::<i32>().add(four).read());
+                let (even, odd) = (v128_and(p, i16x8_splat(255)), u16x8_shr(p, 8));
+                let weights = weights.as_ptr().add(four).cast::<v128>();
+                for (i, part) in parts.iter_mut().enumerate() {
+                    let w = v128_load(weights.add(i));
+                    // Two products of at most 127 * 127 fit 16 bits.
+                    let pairs = i16x8_add(
+                        i16x8_mul(i16x8_shr(i16x8_shl(w, 8), 8), even),
+                        i16x8_mul(i16x8_shr(w, 8), odd),
+                    );
+                    *part = i32x4_add(*part, i32x4_extadd_pairwise_i16x8(pairs));
+                }
+            }
+        }
+        let mut sums = [0; SECOND];
+        for (i, part) in parts.into_iter().enumerate() {
+            v128_store(sums.as_mut_ptr().add(4 * i).cast(), part);
+        }
         sums
     }
 }

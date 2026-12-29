@@ -38,7 +38,8 @@ pub fn bench(depth: u32) -> (u64, Duration) {
         .expect("bench does not panic")
 }
 
-fn run(depth: u32) -> (u64, Duration) {
+/// The same on the calling thread, for WebAssembly, where there is no other.
+pub fn run(depth: u32) -> (u64, Duration) {
     let mut table = Table::new(DEFAULT_MEGABYTES);
     let start = Instant::now();
     let stop = AtomicBool::new(false);

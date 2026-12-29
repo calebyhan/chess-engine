@@ -59,6 +59,7 @@ failed are listed in the changelog too. It names branches such as `not-kept/...`
 | `teacher` | A larger network that was meant to improve the training data, and did not |
 | `scripts` | Builds, matches, training, and jobs for a Slurm cluster |
 | `lichess` | Playing on Lichess through [lichess-bot](https://github.com/lichess-bot-devs/lichess-bot) |
+| `web` | A web page to play the engine and analyse with it, all in the browser |
 
 ## License
 

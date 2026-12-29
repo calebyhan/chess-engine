@@ -1,0 +1,8 @@
+# The browser build. The target has a clock and so needs no change to the engine;
+# src/worker.js supplies the few system calls it makes.
+[build]
+target = "wasm32-wasip1"
+
+# This list takes the place of the engine's own, which asks for the local processor.
+[target.wasm32-wasip1]
+rustflags = ["-C", "target-feature=+simd128", "-C", "link-arg=-zstack-size=16777216"]

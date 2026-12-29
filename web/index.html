@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="description" content="Play and analyse with a chess engine that learned only from its own games. It runs entirely in your browser." />
+    <title>Chess engine</title>
+    <link rel="icon" href="./src/icon.svg" />
+    <script type="module" src="./src/main.js"></script>
+  </head>
+  <body>
+    <header>
+      <h1>Chess engine</h1>
+      <p>It learned chess only by playing itself, and it runs entirely in your browser.</p>
+      <a href="https://github.com/calebyhan/chess-engine">Source code</a>
+    </header>
+    <main>
+      <section class="table" aria-label="Board">
+        <div id="bar" role="img" hidden><div></div></div>
+        <div id="board"></div>
+      </section>
+      <section class="panel" aria-label="Game">
+        <div class="tabs" role="group" aria-label="What to do">
+          <button id="play-tab" aria-pressed="true">Play</button>
+          <button id="analyse-tab" aria-pressed="false">Analyse</button>
+        </div>
+
+        <p id="status" role="status"></p>
+
+        <div id="play" class="settings">
+          <label>Level <select id="level"></select></label>
+          <label>You play
+            <select id="side">
+              <option value="w">White</option>
+              <option value="b">Black</option>
+              <option value="r">Either</option>
+            </select>
+          </label>
+          <button id="new" class="main">New game</button>
+        </div>
+
+        <div id="analysis" hidden>
+          <div class="score"><strong id="score">–</strong><span id="depth"></span>
+            <button id="toggle">Stop</button>
+          </div>
+          <p id="line"></p>
+        </div>
+
+        <ol id="moves" aria-label="Moves"></ol>
+        <div class="steps">
+          <button id="first" aria-label="First position">⏮</button>
+          <button id="previous" aria-label="Previous move">◀</button>
+          <button id="next" aria-label="Next move">▶</button>
+          <button id="last" aria-label="Last position">⏭</button>
+          <button id="flip">Flip board</button>
+        </div>
+        <form id="type">
+          <label for="typed">Type a move</label>
+          <input id="typed" placeholder="Nf3" autocomplete="off" autocapitalize="off" spellcheck="false" />
+          <button>Play it</button>
+        </form>
+
+        <div id="play-actions" class="actions">
+          <button id="take-back">Take back</button>
+          <button id="resign">Resign</button>
+        </div>
+
+        <form id="import" hidden>
+          <label for="text">FEN or PGN</label>
+          <textarea id="text" rows="4" spellcheck="false"></textarea>
+          <p id="import-error" role="alert"></p>
+          <div class="actions">
+            <button class="main">Load</button>
+            <button type="button" id="clear">Start position</button>
+            <button type="button" id="copy-fen">Copy FEN</button>
+            <button type="button" id="copy-pgn">Copy PGN</button>
+          </div>
+        </form>
+      </section>
+    </main>
+    <footer>
+      Pieces by <a href="https://commons.wikimedia.org/wiki/Category:SVG_chess_pieces/Standard">Cburnett and Rfc1394</a>,
+      changed for <a href="https://github.com/shaack/cm-chessboard">cm-chessboard</a>,
+      <a href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a>
+    </footer>
+  </body>
+</html>
