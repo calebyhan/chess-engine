@@ -1,0 +1,29 @@
+{
+  "name": "chess-engine-web",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "engine": "node scripts/engine.mjs",
+    "dev": "npm run engine && vite",
+    "build": "npm run engine && vite build",
+    "preview": "vite preview",
+    "test": "node --test \"tests/*.test.js\"",
+    "test:browsers": "node tests/browsers.mjs",
+    "test:page": "node tests/page.mjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/libre-franklin": "^6.0.1",
+    "@fontsource-variable/source-serif-4": "^6.0.2",
+    "chess.js": "^1.4.0",
+    "cm-chessboard": "^8.15.8"
+  },
+  "devDependencies": {
+    "playwright": "^1.63.0",
+    "vite": "^8.4.6",
+    "wrangler": "^4.177.0"
+  },
+  "engines": {
+    "node": ">=22.19"
+  }
+}

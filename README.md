@@ -6,7 +6,7 @@ played against itself. The engine itself uses no outside crates.
 **Strength:** about 3608 on the CCRL Blitz scale, from 4,000 games against ten engines that CCRL rates.
 This is our own estimate, not an official CCRL rating. [CHANGELOG.md](CHANGELOG.md) has the conditions and all results.
 
-It plays on Lichess as [calebhan_bot](https://lichess.org/@/calebhan_bot).
+[Play it in your browser](https://chess-engine.calebhantech.workers.dev), or on Lichess as [calebhan_bot](https://lichess.org/@/calebhan_bot).
 
 ## Build and run
 
@@ -59,6 +59,7 @@ failed are listed in the changelog too. It names branches such as `not-kept/...`
 | `teacher` | A larger network that was meant to improve the training data, and did not |
 | `scripts` | Builds, matches, training, and jobs for a Slurm cluster |
 | `lichess` | Playing on Lichess through [lichess-bot](https://github.com/lichess-bot-devs/lichess-bot) |
+| `web` | A web page to play the engine and analyse with it, all in the browser |
 
 ## License
 

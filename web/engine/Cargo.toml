@@ -1,0 +1,21 @@
+[package]
+name = "chess-engine-web"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+chess-engine = { path = "../.." }
+
+[profile.release]
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = true
+
+# Not part of the engine's own build, which targets the local processor.
+[workspace]
