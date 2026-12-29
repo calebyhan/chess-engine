@@ -57,6 +57,34 @@ The last fix came from a test. With the new network the engine sometimes missed 
 in two with four threads at depth 10, because the rules that skip moves also apply when
 far ahead. Now it finds that mate at depth 3.
 
+### Rating under conditions close to CCRL Blitz (2026-12-28)
+
+The final engine (`76d085c`, bench 693959) against ten opponents, 400 games each, on Longleaf with
+`scripts/longleaf/ccrl.sbatch`. CCRL Blitz ratings read from the list of 2026-12-25, for one CPU.
+
+| Opponent | CCRL Blitz | Wins / losses / draws | Elo | Implied rating |
+|---|---|---|---|---|
+| Halogen 16.0.0 | 3723 | 3 / 132 / 265 | -116.2 ± 18.4 | 3607 |
+| Renegade 1.3.0 | 3695 | 5 / 106 / 289 | -89.7 ± 16.8 | 3605 |
+| Avalanche 5.0.0 | 3663 | 14 / 78 / 308 | -56.1 ± 15.8 | 3607 |
+| StockDory 0.4 | 3614 | 41 / 26 / 333 | +13.0 ± 13.9 | 3627 |
+| Black Marlin 9.0 | 3590 | 47 / 34 / 319 | +11.3 ± 15.3 | 3601 |
+| akimbo 1.0.0 | 3569 | 68 / 23 / 309 | +39.3 ± 16.0 | 3608 |
+| pawn 4.0 | 3555 | 81 / 15 / 304 | +57.9 ± 16.2 | 3613 |
+| Patricia 5.0 | 3541 | 114 / 40 / 246 | +65.0 ± 20.9 | 3606 |
+| Sirius 9.0 | 3528 | 101 / 29 / 270 | +63.2 ± 19.1 | 3591 |
+| Carp 3.0.1 | 3525 | 118 / 16 / 266 | +90.6 ± 18.9 | 3616 |
+
+The average is **about 3608**. The spread between opponents gives it an error of about 7, which
+leaves out anything that shifts all matches alike. It replaces the 3625 from four opponents at 10 s + 0.1 s.
+No game was lost on time or failed. This is an estimate, not a CCRL rating.
+
+- **Like CCRL:** 2 min + 1 s, scaled on each machine by the bench of Stockfish 10 to an i7-4770K (1,917,886 nodes
+  a second), 128 MB hash, one thread, no pondering, a general book of 8 moves a side.
+- **Unlike CCRL:** no endgame tablebases, and eight games at once on shared machines. The scaled times
+  ran from 87 to 358 seconds, as each machine's speed was measured once, before its games.
+- **Opponents:** official GitHub releases, run in an Ubuntu 24.04 image because six need newer libraries.
+
 ### Rating against other engines, and against the night before
 
 On Longleaf: 10 s plus 0.1 s per move, one thread, 64 MB hash. The machines differ from
