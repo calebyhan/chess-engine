@@ -57,6 +57,25 @@ The last fix came from a test. With the new network the engine sometimes missed 
 in two with four threads at depth 10, because the rules that skip moves also apply when
 far ahead. Now it finds that mate at depth 3.
 
+### Draws by repetition while ahead: not fixed yet (2026-12-30)
+
+In 11 of its 192 rated Lichess games the engine allowed a third repetition while it thought it was at
+least 0.6 pawns ahead. Suspected cause: stored scores know nothing of repetitions. Two fixes were
+tried, each against the current engine with the usual limits:
+
+| Change | Games, wins / losses / draws, Elo |
+|---|---|
+| Before using a stored score, check whether the side to move can repeat a position at once | 8,000, 931 / 861 / 6,208, +3.0 ± 3.4, LLR 1.16, undecided |
+| Use stored scores only in narrow windows | 8,000, 831 / 861 / 6,308, -1.3 ± 3.3, LLR -5.28, rejected |
+
+Both do remove the flaw. Games drawn by repetition in which a version still put itself at least 0.6
+pawns ahead at its last move: 16 with the first fix against 234 for the current engine, and 0 with the
+second against 265. So these draws cost little strength against an equal opponent.
+
+Replaying the end of the 11 Lichess games, with the memory kept between moves, did not bring the
+repetitions back, with the current engine or with either fix. The cause in those games is therefore
+likely, not proven.
+
 ### Rating under conditions close to CCRL Blitz (2026-12-28)
 
 The final engine (`76d085c`, bench 693959) against ten opponents, 400 games each, on the cluster with
