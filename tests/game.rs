@@ -106,3 +106,60 @@ fn time_budget_never_overspends() {
         }
     }
 }
+
+/// Compares the quick look for a repetition with trying every move, in long
+/// aimless games with few pawns, where repetitions are common.
+#[test]
+fn can_repeat_agrees_with_trying_every_move() {
+    let mut state = 7u64;
+    let mut random = |n: usize| {
+        state = state
+            .wrapping_mul(6_364_136_223_846_793_005)
+            .wrapping_add(1_442_695_040_888_963_407);
+        (state >> 33) as usize % n
+    };
+    let mut found = [0; 2];
+    for fen in [
+        "4k3/8/8/8/8/8/8/R3K2R w KQ - 0 1",
+        "4k2b/8/8/3p4/3P4/8/8/B3K3 b - - 0 1",
+        "3qk3/8/8/2p5/2P5/8/8/3QK3 w - - 0 1",
+        "4k1n1/8/8/8/8/8/8/1N2K3 w - - 0 1",
+    ] {
+        for _ in 0..200 {
+            let mut g = game(fen);
+            let mut before = None;
+            for _ in 0..60 {
+                let moves = g.position().legal_moves();
+                if moves.is_empty() {
+                    break;
+                }
+                for ply in [1, 3, 6, 20] {
+                    let expected = moves.iter().any(|&m| {
+                        let undo = g.make(m);
+                        let repeats = g.is_search_repetition(ply + 1);
+                        g.unmake(m, undo);
+                        repeats
+                    });
+                    assert_eq!(g.can_repeat(ply), expected, "{fen} at ply {ply}");
+                    found[usize::from(expected)] += 1;
+                }
+                // Often go back and forth, as aimless games seldom repeat.
+                let quiet = |&&m: &&chess_engine::types::Move| !m.is_capture();
+                let back = moves
+                    .iter()
+                    .filter(quiet)
+                    .find(|m| Some((m.to(), m.from())) == before);
+                let m = match back {
+                    Some(&m) if random(3) > 0 => m,
+                    _ => moves[random(moves.len())],
+                };
+                before = None;
+                if random(2) == 0 {
+                    before = Some((m.from(), m.to()));
+                }
+                let _ = g.make(m);
+            }
+        }
+    }
+    assert!(found[0] > 1000 && found[1] > 1000, "{found:?}");
+}

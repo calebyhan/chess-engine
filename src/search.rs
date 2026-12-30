@@ -631,6 +631,15 @@ impl Searcher<'_> {
             return 0;
         }
 
+        // Stored scores know nothing of repetitions, so look for one before using
+        // them. A side that is behind can take the draw.
+        if ply > 0 && alpha < 0 && self.game.can_repeat(ply) {
+            alpha = 0;
+            if alpha >= beta {
+                return 0;
+            }
+        }
+
         let hash = self.game.position().hash();
         let entry = self.table.get(hash, ply);
         // Stored scores know nothing of the fifty-move rule, so distrust them
