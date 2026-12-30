@@ -22,3 +22,4 @@ Desktop.ini
 # Downloaded tools (scripts/setup.ps1) and engine builds under test
 /tools/
 /builds/
+__pycache__/
