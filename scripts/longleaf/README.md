@@ -35,6 +35,35 @@ Back on the PC, with the job number in place of `JOB`:
 Then train with `-Data data\longleaf\run-JOB\task-*`, next to other folders.
 Each task's settings are in its `settings.txt`, and the source in `commit.txt`.
 
+# The match queue
+
+    scripts\longleaf-queue.ps1 -Setup
+    scripts\longleaf-queue.ps1 -New my-branch -Base main
+    scripts\longleaf-queue.ps1 -Status
+
+The first command copies `queue/` to `chess-queue`, next to the data folder. Run it once,
+and again after changing those files. The second sends both commits there and adds a
+test. From then on this PC can be off: a small job builds both versions, runs the
+engine's tests, plays up to 60 shares of 250 games at once on 960 CPUs, and cancels the
+rest once the result is clear. Up to four tests share the CPUs, and more can wait.
+Finished tests are in `chess-queue/results.tsv`, everything else in `chess-queue/tests`.
+
+| Mode | Normalised Elo | At most | For |
+|---|---|---|---|
+| `gain` | 0 against 5 | 60,000 games | Small search ideas |
+| `large` | 0 against 10 | 20,000 games | Changes that promise much, such as a new network |
+| `keep` | -5 against 0 | 60,000 games | Removing code |
+
+Ten normalised Elo are about 4.7 ordinary ones for this engine. With the older limits of
+0 against 10 and 8,000 games, a change that really gains 2 Elo passed about one time in six.
+
+Games end early when both engines agree: one side 6 pawns up for 3 moves each, or after
+move 34 a score within 0.2 for 8 moves each. `queue/early_end.py` tells how many results
+that would have changed in games that were played out. `queue/test_queue.py` runs the
+queue against a pretend Slurm.
+
+It uses the Rust that `train-build.sbatch` installs, and the tools of the matches below.
+
 # Playing matches on Longleaf
 
     scripts\longleaf-match.ps1 -New my-branch -Base main
