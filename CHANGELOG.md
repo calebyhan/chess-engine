@@ -4,7 +4,7 @@ Newest first. Each entry gives the change, its test result and the commit.
 
 ## Phase 8: stronger search, larger networks, tuning (2026-12-25)
 
-All matches on Longleaf: 5 s plus 50 ms per move, one thread, the default hash size,
+All matches on a university computing cluster ("the cluster" below): 5 s plus 50 ms per move, one thread, the default hash size,
 SPRT bounds [0, 10] on the normalised scale. A change is kept only when accepted.
 Each was played against the version it started from, which is often not the one right
 before it in this list, so the gains cannot simply be added up. A match ends at 4,000
@@ -59,8 +59,8 @@ far ahead. Now it finds that mate at depth 3.
 
 ### Rating under conditions close to CCRL Blitz (2026-12-28)
 
-The final engine (`76d085c`, bench 693959) against ten opponents, 400 games each, on Longleaf with
-`scripts/longleaf/ccrl.sbatch`. CCRL Blitz ratings read from the list of 2026-12-25, for one CPU.
+The final engine (`76d085c`, bench 693959) against ten opponents, 400 games each, on the cluster with
+the job `ccrl.sbatch` in `scripts`. CCRL Blitz ratings read from the list of 2026-12-25, for one CPU.
 
 | Opponent | CCRL Blitz | Wins / losses / draws | Elo | Implied rating |
 |---|---|---|---|---|
@@ -87,7 +87,7 @@ No game was lost on time or failed. This is an estimate, not a CCRL rating.
 
 ### Rating against other engines, and against the night before
 
-On Longleaf: 10 s plus 0.1 s per move, one thread, 64 MB hash. The machines differ from
+On the cluster: 10 s plus 0.1 s per move, one thread, 64 MB hash. The machines differ from
 the PC, so this is not quite comparable to earlier ratings. CCRL Blitz ratings read from
 the list of 2026-12-22 unless noted.
 
@@ -119,7 +119,7 @@ away. Counting the games lost on time, Avalanche's match would be -3.1. This eng
 
 A match against Willow 4.0.0.1 (3533) does not count: 399 / 27 / 598, but 119 of the wins
 came from Willow writing promotions as `d7e8Q`, which fastchess takes for an illegal move.
-Elixir 3.0 needs newer system libraries than Longleaf has.
+Elixir 3.0 needs newer system libraries than the cluster has.
 
 With 4 threads, 64 MB for each side, 768 games each:
 
@@ -157,7 +157,7 @@ games, 545 / 6 / 251, **+283.0 ± 20.9**. Before it, `4328ddd` scored +256.8 ± 
 ### Tuning
 
 `src\bin\tune.rs` finds the settings in `src\tune.rs` by self-play (SPSA), started with
-`scripts\longleaf-tune.ps1`. The first run, `20261225-040648-a866bf0346`, played about
+the tuning script in `scripts`. The first run, `20261225-040648-a866bf0346`, played about
 75,000 pairs of games in 1 hour on 256 CPUs at 40,000 nodes per move. It covered 25
 settings, including three ideas that had not been decided on their own: skipping quiet
 moves after many others, skipping those with a bad history, and using whether the
@@ -399,12 +399,12 @@ Conditions of the Blitz list: <https://computerchess.org.uk/ccrl/404/about.html>
 
 With the owner's approval, these were deleted for good, as the engine is final:
 
-- **Longleaf:** the shuffled training files, all training checkpoints except the last one of
+- **Cluster:** the shuffled training files, all training checkpoints except the last one of
   `r345678s-h1536-LMK-400`, the games scored again by the teacher, and the teacher's Python environment.
-- **PC:** `run-1`, `run-2`, the two trial runs, the copies of held-out Longleaf tasks, the training checkpoints and
+- **PC:** `run-1`, `run-2`, the two trial runs, the copies of held-out cluster tasks, the training checkpoints and
   the build folder. So the network `first` and the errors on `run-2` can no longer be reproduced from their data.
 
-Kept: every finished network, and the training games as first played on Longleaf (123 GB).
+Kept: every finished network, and the training games as first played on the cluster (123 GB).
 
 ## Phase 7: play on Lichess (2026-12-25)
 
@@ -442,17 +442,17 @@ Matches: 2 s plus 20 ms per move, SPRT bounds [0, 10].
 | Keep hidden layers between moves instead of clearing them, reuse scores, load table entries early; build with a profile of the bench run | Same bench, 1187998. Best speed 2.26 to 2.40 million nodes per second. Not matched, because play is identical | `a2ee6eb` |
 | Generate only captures and promotions in quiescence, which no longer notices stalemate | 620 games, 174 / 103 / 343, **+40 ± 17**, accepted. Speed 2.40 to 2.97 million. Bench **1189841** | `f1dc208` |
 | Tool to measure a network on unseen positions (`netloss`) | See below | `d8df191` |
-| Same network size, 128, trained on 441 million Longleaf positions | 194 games, 125 / 11 / 58, **+234 ± 45**, accepted | `tested/ll-128` |
+| Same network size, 128, trained on 441 million cluster positions | 194 games, 125 / 11 / 58, **+234 ± 45**, accepted | `tested/ll-128` |
 | 256 hidden values instead of 128, same data | 690 games, 206 / 125 / 359, **+41 ± 18**, accepted | `tested/ll-256` |
 | 512 hidden values instead of 256, same data | 556 games, 156 / 83 / 317, **+46 ± 19**, accepted. Bench **1401542** | `7876351` |
 | Same network size, 512, trained on 249 million new positions played by the 512 engine | 344 games, 119 / 42 / 183, **+79 ± 24**, accepted. Bench **1044447** | `76af63a` |
-| Same network size, 512, trained on 730 million new positions played by the engine above | 4,000 games on Longleaf, 997 / 540 / 2,463, **+40 ± 7**, accepted. Bench **1271874** | `c778f69` |
+| Same network size, 512, trained on 730 million new positions played by the engine above | 4,000 games on the cluster, 997 / 540 / 2,463, **+40 ± 7**, accepted. Bench **1271874** | `c778f69` |
 
 Three tests now depend less on the network, because larger ones saw a mate or a
 promotion a few plies later. The UCI promotion test uses a promotion that mates.
 A mate in two must be found by depth 10, was 6.
 
-The networks from Longleaf data score a bare queen lower, about 680, and a queen
+The networks from cluster data score a bare queen lower, about 680, and a queen
 up with pawns on the board higher, about 1900. The test now wants more than 800
 with pawns, and 400, was 800, without. The start position may score up to 100,
 was 60, as the 512 network gives 64. In ten basic endings played out from both
@@ -488,7 +488,7 @@ on time. Opponents are the official GitHub releases, SHA-256 `5bc2262139ae...`
 
 ### Second data round
 
-Longleaf run `14311991`: 50 tasks for one hour, 2,999,863 games and 254,123,980
+Cluster run `14311991`: 50 tasks for one hour, 2,999,863 games and 254,123,980
 positions, played by the 512 engine (`ebcfb75`). The first round gave 441 million, as
 its smaller network played faster. Task 50 was held out of training.
 
@@ -504,7 +504,7 @@ tripled the number of positions.
 
 ### Third data round
 
-Longleaf run `14336014`: 50 tasks for two hours, 8,914,616 games and 747,319,915
+Cluster run `14336014`: 50 tasks for two hours, 8,914,616 games and 747,319,915
 positions, played by the engine at `0531296`. Task 50 was held out of training.
 
 | Network, both 512 | Error on task 50 | Against the old network |
@@ -515,9 +515,9 @@ positions, played by the engine at `0531296`. Task 50 was held out of training.
 `r3-h512` was kept. A mix with older data was not tried, as that did not help in the
 second round.
 
-### Matches on Longleaf
+### Matches on the cluster
 
-`scripts\longleaf-match.ps1` plays 4,000 games in about 8 minutes on 256 CPUs, where
+The match script for the cluster plays 4,000 games in about 8 minutes on 256 CPUs, where
 the PC takes about 65. As a check it replayed `76af63a` against `ebcfb75` at
 5 s + 0.05 s: 1,224 / 510 / 2,266, **+63 ± 7**. The PC had measured +79 ± 24, so they
 agree. No game failed. Added in `465a94b`.
@@ -541,7 +541,7 @@ The four search settings above are the retuning for the 512 network. None passed
 search is as it was.
 
 The three bucket and 1024 networks played against the 512 network and trained on the
-same Longleaf data. Their errors on `run-2` are lower, 0.008109, 0.008069 and 0.008141 against
+same cluster data. Their errors on `run-2` are lower, 0.008109, 0.008069 and 0.008141 against
 0.008171, but they search 7%, 25% and 19% slower. The bare queen test fails with
 the 1024 network, by 8 points on one side. It was left so, as the network was not
 kept.
@@ -561,7 +561,7 @@ lowest on positions it was trained on and the highest on new ones:
 | 256 | 0.008782 | 0.008979 |
 | 512 | 0.008497 | 0.009095 |
 
-With 441 million positions from the Longleaf cluster the problem went away. Error
+With 441 million positions from the cluster the problem went away. Error
 on the 12,030,001 positions of `run-2`, which no network was trained on:
 
 | Network | Error | Best speed, million nodes per second |
@@ -571,7 +571,7 @@ on the 12,030,001 positions of `run-2`, which no network was trained on:
 | `ll-h256` | 0.008323 | 2.69 |
 | `ll-h512` | 0.008171 | 2.52 |
 
-`run-2` comes from the same engine as the Longleaf data, so these errors do not
+`run-2` comes from the same engine as the cluster data, so these errors do not
 compare with the table above.
 
 ## Phase 5: first neural network (2026-12-23)
