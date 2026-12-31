@@ -9,10 +9,14 @@
 # -Mode gain looks for a gain of 0 against 5 normalised Elo, about 0 to 2.4 Elo.
 # -Mode large does so for 0 against 10, for changes that promise much.
 # -Mode keep accepts what costs less than 5, for code that is to be removed.
+# -Mode measure plays 15,000 games without deciding anything.
+# -TimeControl 20+0.2 plays four times slower than usual.
 param(
     [string] $New,
     [string] $Base = 'main',
-    [ValidateSet('gain', 'large', 'keep')] [string] $Mode = 'gain',
+    [ValidateSet('gain', 'large', 'keep', 'measure')] [string] $Mode = 'gain',
+    # Seconds for a game and for each move.
+    [ValidatePattern('^\d+(\.\d+)?(\+\d+(\.\d+)?)?$')] [string] $TimeControl = '5+0.05',
     # Do not run the engine's tests before the match.
     [switch] $SkipTests,
     [switch] $Setup,
@@ -75,4 +79,4 @@ try {
 finally { $env:GIT_SSH_COMMAND = $oldCommand }
 $label = $New -replace '[^A-Za-z0-9.-]+', '-'
 $more = if ($SkipTests) { ' --skip-tests' }
-Invoke-Cluster "$place && python3 queue.py add $($commits[0]) $($commits[1]) --mode $Mode --name=$label$more"
+Invoke-Cluster "$place && python3 queue.py add $($commits[0]) $($commits[1]) --mode $Mode --tc $TimeControl --name=$label$more"
