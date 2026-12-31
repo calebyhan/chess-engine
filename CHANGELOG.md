@@ -98,6 +98,11 @@ in groups, with bounds [0, 5] on the normalised scale and up to 60,000 games, 5 
 
 The first two groups were kept first, bench 737587, then the reductions too, bench 689689. The ratings below were measured without them.
 
+All three together (`a39d848`) against the engine before them (`e4018e4`) in slower games, 20 s plus 200 ms
+per move: 15,000, 1,658 / 1,055 / 12,287, +14.0 ± 2.2, all games played without stopping early. No game was
+lost on time. The engine now lets its clock run lower: at 5 s plus 50 ms it fell below 0.15 s in 17% of the
+games, before in 3%. At 20 s plus 200 ms it never did.
+
 ### Rating under conditions close to CCRL Blitz (2026-12-28)
 
 The final engine (`76d085c`, bench 693959) against ten opponents, 400 games each, on the cluster with
