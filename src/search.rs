@@ -928,7 +928,11 @@ impl Searcher<'_> {
                     if is_forcing(m) {
                         -losing_capture() * depth as i32
                     } else {
-                        -losing_quiet() * (depth * depth) as i32
+                        // By the depth that the move will really be searched to.
+                        let take = late_move_reduction(depth, i.max(1), false)
+                            - self.quiet_history(m, ply) * reduce_history() / 1024;
+                        let left = (depth as i32 * 1024 - take).clamp(1024, 8 * 1024) / 128;
+                        -losing_quiet() * left * left * 2 / 64
                     },
                 )
             {
