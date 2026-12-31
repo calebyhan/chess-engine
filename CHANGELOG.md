@@ -111,6 +111,18 @@ engine named, `b4d5f71` unless noted.
 | Kept | Games, wins / losses / draws, Elo | Commit |
 |---|---|---|
 | Once a reduced position is seen, look a ply deeper if it is not worse for the side that was reduced, and a ply less if it plainly is | 16,108, 2,120 / 1,963 / 12,025, +3.4 ± 2.5, LLR 3.11 | `f1f4ee5`, bench `691164` |
+| Settings tuned again, now 36, over about 180,000 pairs of games (`20261230-215533-1c13eda1e2`) | 31,442, 3,940 / 3,729 / 23,773, +2.3 ± 1.8, LLR 3.27. Once more on top of the change above, with the openings below: 13,696, 3,358 / 3,176 / 7,162, +4.6 ± 3.3, LLR 3.26 | `07f23a5`, bench `520325` |
+
+Unbalanced openings, `UHO_Lichess_4852_v1.epd` (SHA-256 `7a7f6470615a...`) from the Stockfish project, show
+differences more clearly. `a39d848` against `e4018e4`, 15,000 games with each:
+
+| Openings | Wins / losses / draws | Elo | Normalised Elo |
+|---|---|---|---|
+| Balanced, `8moves_v3.pgn` | 2,065 / 1,785 / 11,150 | +6.5 ± 2.7 | +13.6 ± 5.6 |
+| Unbalanced | 3,907 / 3,369 / 7,724 | +12.5 ± 3.1 | +22.3 ± 5.6 |
+
+So matches use them from here on. Their Elo is about twice as large for the same change, and not comparable
+with that of earlier matches.
 
 ### Rating under conditions close to CCRL Blitz (2026-12-28)
 
