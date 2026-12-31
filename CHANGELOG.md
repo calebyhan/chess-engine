@@ -151,6 +151,11 @@ per move, with the usual openings: 15,000 games, 1,836 / 1,304 / 11,860, **+12.3
 | Reduce killer moves less, against `d1cea98` | 28,252, 6,704 / 6,713 / 14,835, -0.1 ± 2.2, LLR -3.16, rejected |
 | Trust a lead only where no quiet move is known, against `d1cea98` | 13,594, 3,174 / 3,244 / 7,176, -1.8 ± 3.2, LLR -3.26, rejected |
 | Try more late moves where things get better, fewer where not, against `d1cea98` | 18,792, 4,502 / 4,548 / 9,742, -0.9 ± 2.7, LLR -3.15, rejected |
+| Reward quiet moves that are best without refuting, against `d1cea98` | 44,202, 10,347 / 10,287 / 23,568, +0.5 ± 1.8, LLR -2.98, rejected |
+| Forget killers from other parts of the tree, against `d1cea98` | 60,000, 14,227 / 13,989 / 31,784, +1.4 ± 1.5, LLR 0.10, undecided |
+| A history of its own for moves near the root, against `d1cea98` | 33,446, 7,815 / 7,798 / 17,833, +0.2 ± 2.1, LLR -3.02, rejected |
+| Forget part of the history between moves, against `d1cea98` | 29,738, 6,964 / 6,978 / 15,796, -0.2 ± 2.1, LLR -3.46, rejected |
+| Trust a lead at higher depth too, against `d1cea98` | 34,764, 8,108 / 8,087 / 18,569, +0.2 ± 2.0, LLR -3.04, rejected |
 
 | Networks, see `networks/README.md` | Games, wins / losses / draws, Elo |
 |---|---|
