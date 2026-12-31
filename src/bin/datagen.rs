@@ -1,10 +1,13 @@
 //! Plays the engine against itself at a fixed number of nodes per move and
 //! writes the quiet positions, with score and game result, for training.
 //!
-//! Usage: datagen <folder> <hours> <threads> <seed> [nodes] [handicap]
+//! Usage: datagen <folder> <hours> <threads> <seed> [nodes] [handicap] [stray]
 //!
 //! In `handicap` percent of the games, 0 unless given, one side lacks a piece or two
 //! from the start. Otherwise large leads with most pawns left hardly ever occur.
+//!
+//! In the first plies, `stray` percent of the moves, 0 unless given, are played at random.
+//! So the positions get as odd as those that a search meets.
 //!
 //! Each thread appends whole games to its own file, so stopping early loses
 //! nothing but the games in progress. A run is refused if its folder exists.
@@ -31,6 +34,10 @@ const MAX_OPENING_SCORE: i32 = 400;
 /// A side this far ahead for this many plies in a row has won.
 const WON_SCORE: i32 = 2_500;
 const WON_PLIES: u32 = 6;
+/// Random moves are played only up to this ply.
+const STRAY_PLIES: usize = 100;
+/// With this lead, positions before a random move count as won.
+const STRAY_WON: i32 = 200;
 /// Longer games are dropped.
 const MAX_PLIES: usize = 600;
 
@@ -100,12 +107,25 @@ fn opening(random: &mut Random) -> Game {
     }
 }
 
+/// Gives the records the result of a game that `winner` has won, or nobody.
+fn settle(records: &mut [(Color, [u8; RECORD_BYTES])], winner: Option<Color>) {
+    for (color, record) in records {
+        let result = match winner {
+            None => GameResult::Draw,
+            Some(w) if w == *color => GameResult::Win,
+            Some(_) => GameResult::Loss,
+        };
+        set_result(record, result);
+    }
+}
+
 /// Plays one game. Returns its quiet positions and White's result, or nothing
 /// if the opening was lopsided or the game too long.
 fn play(
     random: &mut Random,
     nodes: u64,
     handicaps: u64,
+    stray: u64,
     table: &mut Table,
 ) -> Option<(Vec<[u8; RECORD_BYTES]>, GameResult)> {
     let mut game = opening(random);
@@ -122,6 +142,8 @@ fn play(
     let stop = AtomicBool::new(false);
     let mut records = Vec::with_capacity(256);
     let mut won = (Color::White, 0);
+    // The records before this one have their result already.
+    let mut settled = 0;
     for ply in 0..MAX_PLIES {
         let side = game.position().side_to_move();
         let winner = match game.outcome() {
@@ -131,14 +153,7 @@ fn play(
             None => None,
         };
         if let Some(winner) = winner {
-            for (color, record) in &mut records {
-                let result = match winner {
-                    None => GameResult::Draw,
-                    Some(w) if w == *color => GameResult::Win,
-                    Some(_) => GameResult::Loss,
-                };
-                set_result(record, result);
-            }
+            settle(&mut records[settled..], winner);
             let white = match winner {
                 None => GameResult::Draw,
                 Some(Color::White) => GameResult::Win,
@@ -175,16 +190,34 @@ fn play(
         if quiet {
             records.push((side, pack(game.position(), found.score as i16)));
         }
-        let _ = game.make(m);
+        // No number is drawn without stray moves, which keeps the games of a seed the same.
+        if stray > 0 && ply < STRAY_PLIES && random.next() % 100 < stray {
+            // The result will say nothing about the positions so far, but the score does.
+            let winner = (found.score.abs() >= STRAY_WON).then_some(ahead);
+            settle(&mut records[settled..], winner);
+            settled = records.len();
+            let legal = game.position().legal_moves();
+            let _ = game.make(legal[(random.next() % legal.len() as u64) as usize]);
+        } else {
+            let _ = game.make(m);
+        }
     }
     None
 }
 
-fn work(file: &mut File, seed: u64, nodes: u64, handicaps: u64, end: Instant, totals: &Totals) {
+fn work(
+    file: &mut File,
+    seed: u64,
+    nodes: u64,
+    handicaps: u64,
+    stray: u64,
+    end: Instant,
+    totals: &Totals,
+) {
     let mut table = Table::new(TABLE_MEGABYTES);
     let mut random = Random(seed);
     while Instant::now() < end {
-        let Some((records, white)) = play(&mut random, nodes, handicaps, &mut table) else {
+        let Some((records, white)) = play(&mut random, nodes, handicaps, stray, &mut table) else {
             continue;
         };
         file.write_all(records.as_flattened())
@@ -198,7 +231,8 @@ fn work(file: &mut File, seed: u64, nodes: u64, handicaps: u64, end: Instant, to
 }
 
 fn run(args: &[String]) -> Result<(), String> {
-    const USAGE: &str = "Usage: datagen <folder> <hours> <threads> <seed> [nodes] [handicap]";
+    const USAGE: &str =
+        "Usage: datagen <folder> <hours> <threads> <seed> [nodes] [handicap] [stray]";
     let [folder, hours, threads, seed, rest @ ..] = args else {
         return Err(USAGE.into());
     };
@@ -206,12 +240,14 @@ fn run(args: &[String]) -> Result<(), String> {
     let hours: f64 = hours.parse().map_err(|_| USAGE)?;
     let threads: u64 = threads.parse().map_err(|_| USAGE)?;
     let seed: u64 = seed.parse().map_err(|_| USAGE)?;
-    let (nodes, handicaps) = match rest {
-        [] => (DEFAULT_NODES, 0),
-        [n] => (n.parse().map_err(|_| USAGE)?, 0),
-        [n, h] => (n.parse().map_err(|_| USAGE)?, h.parse().map_err(|_| USAGE)?),
-        _ => return Err(USAGE.into()),
+    if rest.len() > 3 {
+        return Err(USAGE.into());
+    }
+    let number = |n: usize, default| {
+        rest.get(n)
+            .map_or(Ok(default), |s| s.parse().map_err(|_| USAGE))
     };
+    let (nodes, handicaps, stray) = (number(0, DEFAULT_NODES)?, number(1, 0)?, number(2, 0)?);
     if let Some(parent) = folder.parent() {
         fs::create_dir_all(parent).map_err(|e| e.to_string())?;
     }
@@ -221,6 +257,7 @@ fn run(args: &[String]) -> Result<(), String> {
         "bench {}\nnodes per move {nodes}\nthreads {threads}\nseed {seed}\nhours {hours}\n\
          opening plies {OPENING_PLIES} or one more, dropped above {MAX_OPENING_SCORE}\n\
          games with a piece or two missing {handicaps}%, never dropped for the score\n\
+         random moves up to ply {STRAY_PLIES} {stray}%\n\
          won at {WON_SCORE} for {WON_PLIES} plies, dropped after {MAX_PLIES} plies\n\
          kept: not in check, best move no capture or promotion, no mate score\n",
         chess_engine::bench::bench(chess_engine::bench::DEFAULT_DEPTH).0
@@ -258,7 +295,7 @@ fn run(args: &[String]) -> Result<(), String> {
                 .spawn_scoped(scope, move || {
                     // Far apart, so that no two threads share random numbers.
                     let seed = Random(seed << 16 | n).next();
-                    work(&mut file, seed, nodes, handicaps, end, totals);
+                    work(&mut file, seed, nodes, handicaps, stray, end, totals);
                 })
                 .map_err(|e| e.to_string())?;
             workers.push(worker);
