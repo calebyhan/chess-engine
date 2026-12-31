@@ -118,6 +118,40 @@ engine named, `b4d5f71` unless noted.
 | Settings tuned a second time, now 39, over 246,605 pairs of games (`20261231-050414-438b2b2d91`), against `3b6c1ae` with the openings below. 14 of the 32 tasks started early and shared only among themselves, so the values are the average of the 14 that shared with all | 14,310, 3,488 / 3,313 / 7,509, +4.2 ± 3.1, LLR 3.10 | `1256eb2`, bench `489185` |
 | The network `full-w`, trained from nothing with 6.5% of its positions from games with random moves, and 39 settings tuned for it over 99,882 pairs of games (`20261231-082639-e3a00c3ea0`), against `d10e200` with the openings below | 6,192, 1,643 / 1,497 / 3,052, +8.2 ± 4.9, LLR 3.05 | `d76c560`, bench `911964` |
 
+All of them together (`acd0bc1`) against the engine before them (`b4d5f71`) in slower games, 20 s plus 200 ms
+per move, with the usual openings: 15,000 games, 1,836 / 1,304 / 11,860, **+12.3 ± 2.4**, normalised
++29.1 ± 5.6, none lost on time.
+
+| Not kept, against `b4d5f71` | Games, wins / losses / draws, Elo |
+|---|---|
+| Average a score above the bound with the bound | 8,752, 1,069 / 1,145 / 6,538, -3.0 ± 3.5, LLR -3.20, rejected |
+| Learn from the second look at a reduced move | 19,642, 2,460 / 2,499 / 14,683, -0.7 ± 2.3, LLR -3.22, rejected |
+| Return less when standing still is good enough | 25,194, 3,059 / 3,071 / 19,064, -0.2 ± 2.0, LLR -2.98, rejected. Four games lost on time, two by each side |
+| Learn from moves the table already refutes with | 9,504, 1,132 / 1,205 / 7,167, -2.7 ± 3.3, LLR -3.22, rejected |
+| Pass only where a refutation is expected | 28,950, 3,850 / 3,654 / 21,446, +2.4 ± 1.9, LLR 2.94, accepted. Against `4457c74`: 11,336, 2,666 / 2,738 / 5,932, -2.2 ± 3.6, LLR -3.02, rejected |
+| Distrust table scores of the unexpected kind | 60,000, 7,885 / 7,587 / 44,528, +1.7 ± 1.3, LLR 2.73, undecided. Against `4457c74`: 11,636, 2,723 / 2,792 / 6,121, -2.1 ± 3.4, LLR -3.03, rejected |
+
+| Not kept, against `4457c74` with the openings below | Games, wins / losses / draws, Elo |
+|---|---|
+| Skip captures that win too little to catch up | 4,402, 1,038 / 1,152 / 2,212, -9.0 ± 5.9, LLR -3.31, rejected |
+| Judge hopeless quiet moves by their history too | 25,908, 6,166 / 6,182 / 13,560, -0.2 ± 2.3, LLR -3.10, rejected |
+| Correct the evaluation by knights and bishops too | 9,700, 2,460 / 2,301 / 4,939, +5.7 ± 3.9, LLR 3.03, accepted. Against `8f8055c`: 20,538, 4,836 / 4,867 / 10,835, -0.5 ± 2.6, LLR -2.94, rejected |
+| Look three plies deeper after a move that is far the best | 60,000, 14,227 / 13,992 / 31,781, +1.4 ± 1.5, LLR 0.00, undecided |
+| Only the best three captures in quiescence | 8,800, 2,049 / 2,127 / 4,624, -3.1 ± 4.0, LLR -2.95, rejected |
+| Search less deeply where the known move is from a shallow search | 30,240, 7,139 / 7,151 / 15,950, -0.1 ± 2.1, LLR -3.45, rejected |
+| Reduce late captures a little | 10,490, 2,436 / 2,519 / 5,535, -2.7 ± 3.6, LLR -3.28, rejected |
+| Correct the evaluation by rooks and queens too, against `8f8055c` | 3,750, 821 / 945 / 1,984, -11.5 ± 6.1, LLR -3.63, rejected |
+| Correct the evaluation by the move four plies before too, against `8f8055c` | 45,848, 11,009 / 10,941 / 23,898, +0.5 ± 1.8, LLR -2.98, rejected |
+
+| Networks, see `networks/README.md` | Games, wins / losses / draws, Elo |
+|---|---|
+| `ft-mix`, against `b4d5f71` and its openings. It fails an engine test | 4,246, 533 / 622 / 3,091, -7.3 ± 5.3, rejected |
+| `ft-mix-u` | 2,240, 520 / 665 / 1,055, -22.5 ± 8.4, rejected |
+| `ft-long-u`, against `4457c74` | 1,550, 346 / 476 / 728, -29.2 ± 10.3, LLR -3.18, rejected |
+| `ft-w`, against `39474b8` | 3,406, 748 / 860 / 1,798, -11.4 ± 6.4, LLR -3.25, rejected |
+| `full-w`, against `3b6c1ae` | 8,746, 2,255 / 2,098 / 4,393, +6.2 ± 4.1, LLR 3.07, accepted. Two games lost on time on a machine that had stalled, one by each side |
+| `full-w` with the settings tuned for the old network, against `d10e200` | 30,906, 7,952 / 7,756 / 15,198, +2.2 ± 2.2, LLR 1.71, stopped once the version with its own settings had passed |
+
 Unbalanced openings, `UHO_Lichess_4852_v1.epd` (SHA-256 `7a7f6470615a...`) from the Stockfish project, show
 differences more clearly. `a39d848` against `e4018e4`, 15,000 games with each:
 
