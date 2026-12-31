@@ -103,6 +103,15 @@ per move: 15,000, 1,658 / 1,055 / 12,287, +14.0 ± 2.2, all games played without
 lost on time. The engine now lets its clock run lower: at 5 s plus 50 ms it fell below 0.15 s in 17% of the
 games, before in 3%. At 20 s plus 200 ms it never did.
 
+### A night of new ideas (2026-12-31)
+
+Bounds [0, 5] on the normalised scale, up to 60,000 games, 5 s plus 50 ms per move, each against the
+engine named, `b4d5f71` unless noted.
+
+| Kept | Games, wins / losses / draws, Elo | Commit |
+|---|---|---|
+| Once a reduced position is seen, look a ply deeper if it is not worse for the side that was reduced, and a ply less if it plainly is | 16,108, 2,120 / 1,963 / 12,025, +3.4 ± 2.5, LLR 3.11 | `f1f4ee5`, bench `691164` |
+
 ### Rating under conditions close to CCRL Blitz (2026-12-28)
 
 The final engine (`76d085c`, bench 693959) against ten opponents, 400 games each, on the cluster with
