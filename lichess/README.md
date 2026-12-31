@@ -17,7 +17,7 @@ that is not a bot account.
 
 `config.yml` holds the settings: standard chess, bullet to rapid, one game at a time,
 4 threads and 512 MB. It accepts challenges from anyone, and challenges another bot
-to a rated game after ten minutes without one. It sends no chat messages and uses no
+to a rated game after half an hour without one. It sends no chat messages and uses no
 opening book or tablebase. Ctrl+C finishes the current game first, and a second
 Ctrl+C stops at once.
 
