@@ -938,7 +938,7 @@ impl Searcher<'_> {
             if i > 0 {
                 // Late quiet moves are rarely best, so look less deeply first.
                 let from = if beta - original_alpha == 1 { 1 } else { 3 };
-                let reduction = if reduce && (losing || i >= from && !is_forcing(m)) {
+                let reduction = if reduce && (losing || i >= from && (i >= 5 || !is_forcing(m))) {
                     let quiet_check = !self.game.position().checkers().is_empty();
                     if quiet_check {
                         0
@@ -951,6 +951,8 @@ impl Searcher<'_> {
                             + i32::from(!improving) * reduce_falling()
                             // If a capture is best here, quiet moves rarely are.
                             + i32::from(capture_first && !is_forcing(m)) * 1024
+                            // Late captures that lose nothing deserve more care.
+                            - i32::from(is_forcing(m) && !losing) * 1536
                             // Where the evaluation is often wrong, look closer.
                             - unsure * reduce_unsure();
                         (take / 1024).clamp(0, depth as i32 - 2) as u32
