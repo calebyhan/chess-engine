@@ -136,6 +136,16 @@ class QueueTest(unittest.TestCase):
         q, _, lines = self.play(BETTER, mode="large", before=lambda q: q.MODES.update(large=(-50.0, 50.0, 2000)) or setattr(q, "LIMIT", 1e9))
         self.assertEqual(lines["a"][2:5], ["UNDECIDED", "large", "2000"])
 
+    def test_measuring_plays_every_game(self):
+        _, _, lines = self.play(BETTER, mode="measure")
+        self.assertEqual(lines["a"][2:5], ["MEASURED", "measure", "15000"])
+
+    def test_slower_games_get_more_time(self):
+        q = load(self.folder)
+        self.assertEqual([q.minutes(c) for c in ("5+0.05", "20+0.2", "1")], [60, 240, 60])
+        for bad in ("5+", "x", "5+0.05,A=1", "5 5"):
+            self.assertRaises(q.argparse.ArgumentTypeError, q.time_control, bad)
+
     def test_shares_that_die_break_the_test(self):
         _, _, lines = self.play(EVEN, broken=True)
         self.assertEqual(lines["a"][2], "BROKEN")

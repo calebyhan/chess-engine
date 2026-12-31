@@ -53,9 +53,12 @@ Finished tests are in `chess-queue/results.tsv`, everything else in `chess-queue
 | `gain` | 0 against 5 | 60,000 games | Small search ideas |
 | `large` | 0 against 10 | 20,000 games | Changes that promise much, such as a new network |
 | `keep` | -5 against 0 | 60,000 games | Removing code |
+| `measure` | None, plays them all | 15,000 games | Measuring a gain, or looking for faults |
 
 Ten normalised Elo are about 4.7 ordinary ones for this engine. With the older limits of
 0 against 10 and 8,000 games, a change that really gains 2 Elo passed about one time in six.
+
+`-TimeControl 20+0.2` plays at another time control than the usual 5 s plus 50 ms.
 
 Games end early when both engines agree: one side 6 pawns up for 3 moves each, or after
 move 34 a score within 0.2 for 8 moves each. `queue/early_end.py` tells how many results

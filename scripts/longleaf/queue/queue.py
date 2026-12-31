@@ -42,9 +42,12 @@ MODES = {
     "large": (0.0, 10.0, 20000),
     # For removing code: accepted if it costs less than 5.
     "keep": (-5.0, 0.0, 60000),
+    # Never decides, but plays them all, to measure a gain or look for faults.
+    "measure": (0.0, 5.0, 15000),
 }
 LIMIT = math.log(0.95 / 0.05)
 UNIT = 800 / math.log(10)
+TC = "5+0.05"
 # Before this many pairs the spread is not known well enough to decide.
 MIN_PAIRS = 200
 BAD = re.compile(r"loses on time|illegal move|disconnect|stall|crash")
@@ -91,6 +94,13 @@ def submit(*options, **settings):
     env = {k: v for k, v in os.environ.items() if not k.startswith("SLURM_") or k == "SLURM_CONF"}
     output = call("sbatch", "--parsable", *options, env=env, **settings)
     return output.strip().split(";")[0]
+
+
+def minutes(control):
+    """How long a share may take: an hour at 5+0.05, where it needs about 10 minutes."""
+    base, _, increment = control.partition("+")
+    # A game has about 100 moves for each side.
+    return max(60, math.ceil(60 * (float(base) + 100 * float(increment or 0)) / 10))
 
 
 # --- Scores -----------------------------------------------------------------
@@ -217,7 +227,7 @@ class Test:
         elo0, elo1, most = MODES[self.state["mode"]]
         results, pairs, _, dead = self.score()
         _, _, llr = judge(pairs, elo0, elo1)
-        if sum(pairs) >= MIN_PAIRS and abs(llr) >= LIMIT:
+        if self.state["mode"] != "measure" and sum(pairs) >= MIN_PAIRS and abs(llr) >= LIMIT:
             return self.finish("ACCEPTED" if llr > 0 else "REJECTED")
         if dead > 3 and dead > 0.05 * sum(j["shares"] for j in self.state["jobs"]):
             return self.finish("BROKEN", "%d shares ended early, see their logs" % dead)
@@ -225,16 +235,17 @@ class Test:
         submitted = sum(j["shares"] for j in self.state["jobs"])
         left = most // (2 * ROUNDS) - submitted
         if left <= 0 and not going:
-            return self.finish("UNDECIDED")
+            return self.finish("MEASURED" if self.state["mode"] == "measure" else "UNDECIDED")
         wanted = min(shares - going, left)
         # In groups, not one by one, to go easy on the scheduler.
         if wanted > 0 and (wanted >= min(8, left) or not going):
             # All shares shuffle the book alike, and each starts further on in it.
-            settings = "ALL,FIRST=%d,ROUNDS=%d,NEW=%s,BASE=%s,SEED=%d" % (
-                submitted, ROUNDS, self.state["new"], self.state["base"], self.state["seed"],
+            control = self.state.get("tc", TC)
+            settings = "ALL,FIRST=%d,ROUNDS=%d,NEW=%s,BASE=%s,SEED=%d,TC=%s" % (
+                submitted, ROUNDS, self.state["new"], self.state["base"], self.state["seed"], control,
             )
             job = submit(
-                "--array=1-%d" % wanted, "--export=" + settings,
+                "--array=1-%d" % wanted, "--export=" + settings, "--time=%d" % minutes(control),
                 "--output=%s/%%A-%%a.log" % self.folder, path("share.sbatch"), cwd=self.folder,
             )
             self.state["jobs"].append({"id": job, "shares": wanted})
@@ -316,11 +327,17 @@ def add(args):
     os.makedirs(path("tests", name))
     write(path("tests", name, "state.json"), json.dumps({
         "new": commits[0], "base": commits[1], "mode": args.mode, "status": "QUEUED",
-        "skip_tests": args.skip_tests, "seed": int(time.time()) % 1000000, "jobs": [],
+        "skip_tests": args.skip_tests, "tc": args.tc, "seed": int(time.time()) % 1000000, "jobs": [],
     }, indent=1))
     if "chess-queue" not in call("squeue", "--me", "-h", "-o", "%j").split():
         start_controller()
     print("test: " + name)
+
+
+def time_control(text):
+    if not re.match(r"^\d+(\.\d+)?(\+\d+(\.\d+)?)?$", text):
+        raise argparse.ArgumentTypeError("not a time control: " + text)
+    return text
 
 
 def main():
@@ -330,6 +347,7 @@ def main():
     a.add_argument("new")
     a.add_argument("base")
     a.add_argument("--mode", choices=sorted(MODES), default="gain")
+    a.add_argument("--tc", type=time_control, default=TC, help="seconds, or seconds+increment")
     a.add_argument("--name")
     a.add_argument("--skip-tests", action="store_true")
     commands.add_parser("status")
