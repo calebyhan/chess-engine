@@ -91,11 +91,12 @@ in groups, with bounds [0, 5] on the normalised scale and up to 60,000 games, 5 
 | Cut off early: skip captures in quiescence that cannot win enough, trust a capture that beats a higher bound in a shallow search, return a score between the bound and the guess when far ahead | 6,496, 823 / 686 / 4,987, +7.3 ± 3.9, LLR 3.64, accepted | `3584803` |
 | Thinking time: expect fewer moves, allow more time for a single move | 5,848, 752 / 633 / 4,463, +7.1 ± 4.1, LLR 3.07, accepted | `f986e04` |
 | Thinking time on top of the early cutoffs | 10,336, 1,273 / 1,124 / 7,939, +5.0 ± 3.0, LLR 3.74, accepted | `16615cc` |
-| Reduce late moves: look deeper or less deeply after a reduced move surprises, reduce captures that lose material, reduce from the second move on where the window is narrow, reduce quiet moves more where a capture was best | 45,396, 5,483 / 5,236 / 34,677, +1.9 ± 1.5, LLR 3.09, accepted. To be kept only if it also gains on top of the two above | `6234a4b` |
+| Reduce late moves: look deeper or less deeply after a reduced move surprises, reduce captures that lose material, reduce from the second move on where the window is narrow, reduce quiet moves more where a capture was best | 45,396, 5,483 / 5,236 / 34,677, +1.9 ± 1.5, LLR 3.09, accepted. | `6234a4b` |
+| Reducing late moves on top of the two above | 31,138, 3,778 / 3,582 / 23,778, +2.2 ± 1.8, LLR 2.96, accepted. 3 games lost on time, 2 of them by the version without it | `b1a44fe`, on `main` as `076b811` |
 | Order moves: learn from captures, reward a quiet move that leaves no good answer | 15,062, 1,730 / 1,777 / 11,555, -1.1 ± 2.5, LLR -3.04, rejected | |
 | Return less than the evaluation when far ahead, reduce quiet moves from the third move on | 8,850, 998 / 1,065 / 6,787, -2.6 ± 3.3, LLR -3.05, rejected | |
 
-The first two groups are kept, bench 737587. The ratings below were measured without them.
+The first two groups were kept first, bench 737587, then the reductions too, bench 689689. The ratings below were measured without them.
 
 ### Rating under conditions close to CCRL Blitz (2026-12-28)
 
