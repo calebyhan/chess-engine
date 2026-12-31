@@ -274,6 +274,8 @@ pub struct Memory {
     corrections: Box<[[[i16; CORRECTIONS]; 3]; 2]>,
     /// The same by the last two moves.
     line_corrections: Box<[[i16; PIECE_SQUARES]; PIECE_SQUARES]>,
+    /// The same by the last move and the one three plies before it.
+    far_corrections: Box<[[i16; PIECE_SQUARES]; PIECE_SQUARES]>,
     /// Recent results of the network. The upper 48 bits are those of the
     /// position's hash, the rest is the score.
     evals: Box<[u64; EVALS]>,
@@ -296,6 +298,10 @@ impl Memory {
                 .try_into()
                 .expect("two sides"),
             line_corrections: vec![[0; PIECE_SQUARES]; PIECE_SQUARES]
+                .into_boxed_slice()
+                .try_into()
+                .expect("one for each move"),
+            far_corrections: vec![[0; PIECE_SQUARES]; PIECE_SQUARES]
                 .into_boxed_slice()
                 .try_into()
                 .expect("one for each move"),
@@ -423,7 +429,10 @@ impl Searcher<'_> {
         let line = self
             .last_two_moves(ply)
             .map_or(0, |(a, b)| i32::from(self.memory.line_corrections[a][b]));
-        let correction = (sum + line) * correction_weight() / (128 * CORRECTION_UNIT);
+        let far = self
+            .distant_moves(ply)
+            .map_or(0, |(a, b)| i32::from(self.memory.far_corrections[a][b]));
+        let correction = (sum + line + far) * correction_weight() / (128 * CORRECTION_UNIT);
         (eval, correction)
     }
 
@@ -433,6 +442,14 @@ impl Searcher<'_> {
             return None;
         }
         Some((self.played[ply - 2]?, self.played[ply - 1]?))
+    }
+
+    #[inline(always)]
+    fn distant_moves(&self, ply: usize) -> Option<(usize, usize)> {
+        if ply < 4 {
+            return None;
+        }
+        Some((self.played[ply - 4]?, self.played[ply - 1]?))
     }
 
     /// Where the position is kept in each table of `corrections`.
@@ -481,6 +498,11 @@ impl Searcher<'_> {
         for (key, table) in keys.into_iter().zip(&mut self.memory.corrections[side]) {
             let c = i32::from(table[key]);
             table[key] = (c + bonus - c * bonus.abs() / CORRECTION_LIMIT) as i16;
+        }
+        if let Some((a, b)) = self.distant_moves(ply) {
+            let slot = &mut self.memory.far_corrections[a][b];
+            let c = i32::from(*slot);
+            *slot = (c + bonus - c * bonus.abs() / CORRECTION_LIMIT) as i16;
         }
         if let Some((a, b)) = self.last_two_moves(ply) {
             let slot = &mut self.memory.line_corrections[a][b];
