@@ -1104,7 +1104,11 @@ impl Searcher<'_> {
             }
         }
         moves[..forcing].sort_unstable_by_key(|&m| Reverse(self.capture_rank(m)));
-        for &m in moves.iter() {
+        for (i, &m) in moves.iter().enumerate() {
+            // If the best captures have not helped, the others rarely do.
+            if !in_check && i >= 3 && !self.limits.full_width && beta.abs() < MATE_BOUND {
+                break;
+            }
             // A capture that wins nothing does not catch up from far behind.
             if !in_check && !self.limits.full_width && beta.abs() < MATE_BOUND {
                 let hope = stand + capture_hope();
