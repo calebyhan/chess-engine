@@ -718,7 +718,8 @@ impl Searcher<'_> {
         if selective && depth <= 9 {
             let margin = far_ahead() * depth as i32 - i32::from(improving) * ahead_improving();
             if guess - margin >= beta {
-                return guess;
+                // Certain only of being ahead, not of how far.
+                return (guess + beta) / 2;
             }
         }
 
@@ -756,6 +757,44 @@ impl Searcher<'_> {
             if score >= beta {
                 // A mate found after passing is not proven.
                 return if score >= MATE_BOUND { beta } else { score };
+            }
+        }
+
+        // If a capture beats even a higher bound in a shallower search, a full
+        // one will hardly say otherwise.
+        let high = beta + 200;
+        if selective
+            && depth >= 5
+            && high < MATE_BOUND
+            && entry.is_none_or(|e| e.depth + 3 < depth || e.score >= high)
+        {
+            let mut captures = self.game.position().forcing_moves();
+            captures.sort_unstable_by_key(|&m| Reverse(self.capture_rank(m)));
+            let need = high - guess;
+            for &m in captures.iter() {
+                if exchange_below(self.game.position(), m, need) {
+                    continue;
+                }
+                self.played[ply] = Some(self.piece_square(m));
+                let undo = self.make(m);
+                let mut score = -self.quiesce(-high, 1 - high, ply + 1);
+                if score >= high && !self.aborted {
+                    score = -self.negamax(-high, 1 - high, depth - 4, ply + 1, !refute);
+                }
+                self.unmake(m, undo);
+                if self.aborted {
+                    return 0;
+                }
+                if score >= high {
+                    let entry = Entry {
+                        best: Some(m),
+                        score,
+                        depth: depth - 3,
+                        bound: Bound::Lower,
+                    };
+                    self.table.put(hash, ply, entry);
+                    return score;
+                }
             }
         }
 
@@ -1018,6 +1057,7 @@ impl Searcher<'_> {
             alpha = alpha.max(best);
             moves = self.game.position().forcing_moves();
         }
+        let stand = best;
         // Forcing moves go to the front. Only in check are there others.
         let mut forcing = 0;
         for i in 0..moves.len() {
@@ -1028,6 +1068,14 @@ impl Searcher<'_> {
         }
         moves[..forcing].sort_unstable_by_key(|&m| Reverse(self.capture_rank(m)));
         for &m in moves.iter() {
+            // Nor does one that wins too little to catch up.
+            if !in_check && !self.limits.full_width && beta.abs() < MATE_BOUND {
+                let hope = stand + 200;
+                if hope <= alpha && exchange_below(self.game.position(), m, 1) {
+                    best = best.max(hope);
+                    continue;
+                }
+            }
             // A capture that loses material rarely beats standing still.
             if !in_check && !self.limits.full_width && exchange_below(self.game.position(), m, 0) {
                 continue;
