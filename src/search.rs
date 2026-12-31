@@ -1010,7 +1010,9 @@ impl Searcher<'_> {
                     }
                     if score >= beta {
                         if !is_forcing(m) {
-                            self.reward_quiet(m, &moves[..i], depth, ply);
+                            // Winning by a lot says more about the move.
+                            let clear = u32::from(best > beta + 60);
+                            self.reward_quiet(m, &moves[..i], depth + clear, ply);
                         }
                         break;
                     }
