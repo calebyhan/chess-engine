@@ -827,7 +827,7 @@ impl Searcher<'_> {
             && excluded.is_none()
             && ply > 0
             && ply < 2 * self.iteration as usize
-            && depth >= 7
+            && depth >= 5
             && e.depth + 3 >= depth
             && e.bound != Bound::Upper
             && e.score.abs() < MATE_BOUND
