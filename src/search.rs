@@ -744,7 +744,10 @@ impl Searcher<'_> {
                 && matches!((self.evals[ply], self.evals[ply - 1]), (Some(now), Some(before)) if now > -before + 10);
             let margin = far_ahead() * depth as i32
                 - i32::from(improving) * ahead_improving()
-                - i32::from(slipped) * ahead_slipped();
+                - i32::from(slipped) * ahead_slipped()
+                // Where the evaluation is often wrong, ask for more.
+                + unsure
+                - 10;
             if guess - margin >= beta {
                 // Certain only of being ahead, not of how far.
                 return beta + (guess - beta) * ahead_trust() / 1024;
