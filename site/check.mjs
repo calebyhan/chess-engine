@@ -34,6 +34,8 @@ for (const r of ratings) if (!log.includes(`about ${r.rating}`)) problems.push(`
 
 for (const page of ["index.html", "experiments.html"]) {
   const html = readFileSync(new URL(page, here), "utf8");
+  for (const [, w, d, l] of html.matchAll(/data-match="(\d+) (\d+) (\d+)"/g))
+    if (!log.includes(`${w} / ${l} / ${d}`)) problems.push(`${page}: no match ${w} / ${l} / ${d}`);
   for (const [, link] of html.matchAll(/(?:href|src)="([^"#:]+)(?:#[^"]*)?"/g))
     if (!existsSync(new URL(link, here))) problems.push(`${page}: no file ${link}`);
 }

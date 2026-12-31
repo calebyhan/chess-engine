@@ -69,11 +69,11 @@ for (const [name, millions] of data) {
 }
 
 // One square for each change
-const kept = experiments.filter((e) => e.outcome === "kept");
+const kept = experiments.filter((e) => e.kept);
 $("#kept").textContent = kept.length;
 $("#not-kept").textContent = experiments.length - kept.length;
-for (const e of [...kept, ...experiments.filter((e) => e.outcome !== "kept")])
-  $("#squares").append(element("i", { class: e.outcome === "kept" ? "kept" : "", title: `${e.name}: ${e.outcome === "kept" ? "kept" : "not kept"}` }));
+for (const e of [...kept, ...experiments.filter((e) => !e.kept)])
+  $("#squares").append(element("i", { class: e.kept ? "kept" : "", title: `${e.name}: ${e.kept ? "kept" : "not kept"}` }));
 
 // Boards
 for (const svg of document.querySelectorAll("svg[data-position]"))

@@ -10,10 +10,10 @@ export const ratings = [
   { time: "2026-12-24T22:22-05:00", rating: 3450, error: 100, label: "Third data round", note: "730 million new positions. Measured against 1 engine." },
   { time: "2026-12-25T11:04-05:00", rating: 3580, error: 100, label: "Stronger search", note: "Better search and tuned settings. Measured against 2 engines." },
   { time: "2026-12-25T18:14-05:00", rating: 3605, error: 50, label: "Four rounds of data", note: "1.67 billion positions. Measured against 4 engines." },
-  { time: "2026-12-28T19:27-05:00", rating: 3608, error: 7, label: "Final engine", note: "Measured against 10 engines, close to CCRL's own conditions. The error covers the spread between opponents only." },
+  { time: "2026-12-28T19:27-05:00", rating: 3608, error: 7, label: "End of the week", note: "Measured against 10 engines, close to CCRL's own conditions. The error covers the spread between opponents only." },
 ];
 
-// The final engine against ten engines that CCRL rates: name, rating, wins, draws, losses, rating it implies.
+// The engine of December 28 against ten engines that CCRL rates: name, rating, wins, draws, losses, rating it implies.
 export const opponents = [
   ["Halogen 16.0.0", 3723, 3, 265, 132, 3607],
   ["Renegade 1.3.0", 3695, 5, 289, 106, 3605],
@@ -51,6 +51,7 @@ export const data = [
 
 // Every tested change: name, type, stage, wins, losses, draws, Elo, error, outcome, commit.
 // Outcomes: kept, rejected, undecided (no decision by the last game, so not kept),
+// fix (undecided, but kept because it corrects a fault),
 // replaced (passed, but something better took its place), failed (passed its match, failed another test).
 // Changes that only make the engine faster play the same moves, so they need no match.
 const S = "Search", N = "Network", T = "Tuning", F = "Speed";
@@ -199,10 +200,19 @@ const rows = [
   ["Settings tuned for the network that sees attacks", T, 8, 414, 445, 2333, -3.4, 6.0, "rejected"],
   ["Small network answers first, 128 hidden values", N, 8, 70, 166, 550, -42.6, 12.6, "rejected"],
   ["Small network answers first, 256 hidden values", N, 8, 64, 131, 597, -29.5, 11.2, "rejected"],
+  // Fixes and second chances, from December 30
+  ["Notice a repetition that can be forced at once", S, 9, 931, 861, 6208, 3.0, 3.4, "fix", "94bbe07"],
+  ["Three undecided ideas on stopping early, together", S, 9, 823, 686, 4987, 7.3, 3.9, "kept", "3584803"],
+  ["Two undecided ideas on thinking time, together", S, 9, 1273, 1124, 7939, 5.0, 3.0, "kept", "16615cc"],
+  ["Four undecided ideas on searching late moves less, together", S, 9, 3778, 3582, 23778, 2.2, 1.8, "kept", "076b811"],
+  ["Use remembered scores only in narrow windows", S, 9, 831, 861, 6308, -1.3, 3.3, "rejected"],
+  ["Two undecided ideas on ordering moves, together", S, 9, 1730, 1777, 11555, -1.1, 2.5, "rejected"],
+  ["Two undecided ideas for when far ahead and for quiet moves, together", S, 9, 998, 1065, 6787, -2.6, 3.3, "rejected"],
 ];
 
 export const experiments = rows.map(([name, type, stage, wins, losses, draws, elo, error, outcome, commit]) => ({
   name, type, stage, wins, losses, draws, elo, error, outcome, commit,
+  kept: outcome === "kept" || outcome === "fix",
   games: wins === null ? null : wins + losses + draws,
 }));
 
@@ -211,6 +221,7 @@ export const stages = {
   5: "First network, December 23",
   6: "Growing the network, December 23 and 24",
   8: "Stronger search and larger networks, December 24 to 28",
+  9: "Fixes and second chances, from December 30",
 };
 
 // A game between two versions of the engine on December 22. The newer one has Black.

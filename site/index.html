@@ -110,7 +110,7 @@
         <figure>
           <figcaption class="first">Positions behind each network the engine used</figcaption>
           <div id="data" class="lines amounts"></div>
-          <figcaption>The final network has about 4.9 million weights. It learned from 2.33 billion positions, all from the engine’s own games.</figcaption>
+          <figcaption>The network has about 4.9 million weights. It learned from 2.33 billion positions, all from the engine’s own games.</figcaption>
         </figure>
       </section>
 
@@ -140,7 +140,7 @@
       <section class="chapter">
         <div class="text">
           <h2>Ten opponents, 4,000 games</h2>
-          <p>The final engine played 400 games against each of ten engines with a CCRL Blitz rating, with thinking time and settings close to CCRL’s own.</p>
+          <p>The engine of December 28 played 400 games against each of ten engines with a CCRL Blitz rating, with thinking time and settings close to CCRL’s own.</p>
           <p>Each match implies a rating. All ten landed between 3591 and 3627, and their average is about 3608. The engine lost no game on time.</p>
         </div>
         <figure class="wide">
@@ -152,7 +152,7 @@
         <div class="text">
           <h2>Out in the world</h2>
           <p>The engine also played on Lichess as <a href="https://lichess.org/@/calebhan_bot">calebhan_bot</a>, against other bots. It joined on December 24 and was updated as it improved, so many of its games were played by weaker versions.</p>
-          <p>It finished at a blitz rating of 2760 after 192 games: 66 wins, 91 draws and 35 losses. It never lost to a bot rated below 2748, and it hasn’t yet beaten one rated 2800 or higher.</p>
+          <p>By December 28 it had a blitz rating of 2760 after 192 games: 66 wins, 91 draws and 35 losses. It hadn’t lost to a bot rated below 2748, or beaten one rated 2800 or higher.</p>
           <p>That 2760 can’t be compared with 3608. They are different scales, with different opponents.</p>
         </div>
         <figure>
@@ -163,21 +163,40 @@
 
       <section class="chapter">
         <div class="text">
+          <h2>Second chances</h2>
+          <p>After that week, 27 tests had ended undecided. A small gain hides easily in 8,000 games. So on December 30, 13 of those ideas came back in five groups, with up to 60,000 games to prove themselves.</p>
+          <p>Three of the groups passed: stopping early in more places, using the clock more freely, and spending less time on late moves. The last one gains only about 2 points, which took 31,138 games to show.</p>
+          <p>Together they beat the version before them by about 14 points, in 15,000 slower games. The 3608 was measured before any of this and hasn’t been measured again.</p>
+        </div>
+        <figure>
+          <div class="matches">
+            <div class="match" data-match="823 4987 686"><p><b>Stopping early</b></p></div>
+            <div class="match" data-match="1273 7939 1124"><p><b>Thinking time</b></p></div>
+            <div class="match" data-match="3778 23778 3582"><p><b>Late moves</b></p></div>
+            <div class="match" data-match="1658 12287 1055"><p><b>All three, in slower games</b></p></div>
+          </div>
+          <figcaption>Won, drawn and lost against the version before each change.</figcaption>
+        </figure>
+      </section>
+
+      <section class="chapter">
+        <div class="text">
           <h2>What it still gets wrong</h2>
-          <p>In 11 Lichess games the engine allowed a draw by repetition while it thought it was ahead. It probably trusts scores it saved earlier in the game, which don’t know that the position is about to repeat. That isn’t proven yet.</p>
-          <p>It also struggles as Black in one line of the French Defense, with 2 wins, 4 draws and 10 losses. Sixteen games is a small sample, but it’s the first place to look.</p>
+          <p>In 11 Lichess games the engine allowed a draw by repetition while it thought it was ahead. It probably trusted scores it had saved, which don’t know that a position is about to repeat.</p>
+          <p>A fix went in on December 30. In an 8,000-game match, the old version ended 234 games that way and the fixed one 16. The match itself ended undecided, so this is the one change that was kept because it corrects a fault, not because it won.</p>
+          <p>The engine also struggles as Black in one line of the French Defense, with 2 wins, 4 draws and 10 losses. Sixteen games is a small sample, but it’s the first place to look.</p>
           <p>And it sometimes believes in endgames that can’t be won, such as a bishop and an edge pawn that don’t match.</p>
           <p>You can look for more: <a href="https://chess-engine.calebhantech.workers.dev">play it in your browser</a>.</p>
         </div>
         <figure>
           <svg class="board" role="img" aria-label="French Defense after 1. e4 e6 2. d4 d5 3. Nc3 Nf6 4. e5, Black to move. An arrow shows the knight going back from f6 to d7." data-black data-arrow="f6d7" data-position="rnbqkb1r/ppp2ppp/4pn2/3pP3/3P4/2N5/PPP2PPP/R1BQKBNR"></svg>
-          <figcaption>The French Defense, seen from Black’s side. The arrow is the final engine’s choice, which leads into the line it struggles with. It rates the position as level.</figcaption>
+          <figcaption>The French Defense, seen from Black’s side. The arrow is the engine’s choice, which leads into the line it struggles with. It rates the position as roughly level.</figcaption>
         </figure>
       </section>
     </main>
 
     <footer class="bottom">
-      <p>Every figure comes from the project’s own test records or from the bot’s 192 games on Lichess. The chess pieces are by <a href="https://en.wikipedia.org/wiki/User:Cburnett">Cburnett</a> and <a href="https://en.wikipedia.org/wiki/User:Rfc1394">Rfc1394</a>, under <a href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a>.</p>
+      <p>Every figure comes from the project’s own test records or from the bot’s first 192 games on Lichess. The chess pieces are by <a href="https://en.wikipedia.org/wiki/User:Cburnett">Cburnett</a> and <a href="https://en.wikipedia.org/wiki/User:Rfc1394">Rfc1394</a>, under <a href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a>.</p>
     </footer>
   </body>
 </html>
