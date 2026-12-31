@@ -904,7 +904,12 @@ impl Searcher<'_> {
             if selective && depth <= 8 && best > -MATE_BOUND && !is_forcing(m) {
                 let depth = depth as i32;
                 let failing = self.quiet_history(m, ply) < -hopeless_history() * depth;
-                if failing || i as i32 * 16 >= late_base() + late_growth() * depth * depth {
+                if failing
+                    || i as i32 * 16
+                        >= (late_base() + late_growth() * depth * depth)
+                            * (if improving { 5 } else { 3 })
+                            / 4
+                {
                     continue;
                 }
             }
