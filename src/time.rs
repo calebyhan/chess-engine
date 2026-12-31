@@ -4,7 +4,7 @@ use crate::types::Color;
 use std::time::Duration;
 
 /// Moves the game is assumed to have left when there is no `movestogo`.
-const EXPECTED_MOVES: u32 = 23;
+const EXPECTED_MOVES: u32 = 27;
 
 /// What the `go` command said about time.
 #[derive(Clone, Copy, Default, Debug)]
@@ -43,7 +43,7 @@ impl Clock {
         let share =
             available / moves.clamp(1, EXPECTED_MOVES) + self.increment[side.index()].mul_f64(0.75);
         // Never stake more than half of what is left on one move.
-        let hard = share.mul_f64(4.0).min(available / 2).max(MINIMUM);
+        let hard = share.mul_f64(3.2).min(available / 2).max(MINIMUM);
         Budget {
             soft: Some(share.mul_f64(0.6).min(hard)),
             hard: Some(hard),
