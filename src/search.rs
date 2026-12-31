@@ -979,6 +979,8 @@ impl Searcher<'_> {
                             + i32::from(!improving) * reduce_falling()
                             // If a capture is best here, quiet moves rarely are.
                             + i32::from(capture_first && !is_forcing(m)) * reduce_capture_first()
+                            // The choice at the root matters most.
+                            - i32::from(ply == 0) * 1024
                             // Where the evaluation is often wrong, look closer.
                             - unsure * reduce_unsure();
                         (take / 1024).clamp(0, depth as i32 - 2) as u32
