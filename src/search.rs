@@ -738,7 +738,7 @@ impl Searcher<'_> {
 
         // So far ahead that the opponent is unlikely to catch up in the few
         // plies left.
-        if selective && depth <= 9 {
+        if selective && depth <= 14 {
             // Whether the opponent's last move has not kept up what we saw then.
             let slipped = ply >= 1
                 && matches!((self.evals[ply], self.evals[ply - 1]), (Some(now), Some(before)) if now > -before + 10);
