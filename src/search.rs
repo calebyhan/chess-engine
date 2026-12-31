@@ -999,6 +999,10 @@ impl Searcher<'_> {
             // No other move is as bad as can be.
             return best.max(-MATE_BOUND);
         }
+        // A score above the bound is less certain the shallower the search was.
+        if best >= beta && !self.limits.full_width && best.abs() < DECIDED && beta.abs() < DECIDED {
+            best = (best * depth as i32 + beta) / (depth as i32 + 1);
+        }
         let bound = if best >= beta {
             Bound::Lower
         } else if best > original_alpha {
