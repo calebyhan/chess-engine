@@ -179,19 +179,23 @@ pub fn search(
             alpha = result.score - margin;
             beta = result.score + margin;
         }
+        let mut searched = depth;
         let score = loop {
-            let score = s.negamax(alpha, beta, depth, 0, false);
+            let score = s.negamax(alpha, beta, searched, 0, false);
             if s.aborted {
                 break score;
             }
             margin *= 2;
             if score <= alpha {
+                searched = depth;
                 alpha = if margin > 500 {
                     -INFINITY
                 } else {
                     score - margin
                 };
             } else if score >= beta {
+                // The move is good, so its exact score is worth less work.
+                searched = (searched - 1).max(depth.saturating_sub(3)).max(1);
                 beta = if margin > 500 {
                     INFINITY
                 } else {
