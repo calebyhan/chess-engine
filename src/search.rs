@@ -935,6 +935,7 @@ impl Searcher<'_> {
             // Once a good move is known, the others need only be shown to be no
             // better, which a window of one point does cheaply.
             let mut score = alpha + 1;
+            let mut again = false;
             if i > 0 {
                 // Late quiet moves are rarely best, so look less deeply first.
                 let from = if beta - original_alpha == 1 { 1 } else { 3 };
@@ -966,6 +967,7 @@ impl Searcher<'_> {
                         - u32::from(score < best + 8 && depth > 3);
                     if next > depth - 1 - reduction {
                         score = -self.negamax(null, -alpha, next, ply + 1, !refute);
+                        again = !is_forcing(m);
                     }
                 }
             }
@@ -976,6 +978,16 @@ impl Searcher<'_> {
             self.unmake(m, undo);
             if self.aborted {
                 return 0;
+            }
+            // Learn whether the second look agreed with the first.
+            if again && score < beta {
+                let square = (depth * depth) as i32;
+                let bonus = if score > alpha {
+                    (square * reward()).min(reward_limit())
+                } else {
+                    -(square * penalty()).min(penalty_limit())
+                };
+                self.adjust_history(m, bonus / 2, ply);
             }
             if score > best {
                 best = score;
