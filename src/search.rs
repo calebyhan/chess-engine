@@ -739,7 +739,12 @@ impl Searcher<'_> {
         // So far ahead that the opponent is unlikely to catch up in the few
         // plies left.
         if selective && depth <= 9 {
-            let margin = far_ahead() * depth as i32 - i32::from(improving) * ahead_improving();
+            // Whether the opponent's last move has not kept up what we saw then.
+            let slipped = ply >= 1
+                && matches!((self.evals[ply], self.evals[ply - 1]), (Some(now), Some(before)) if now > -before + 10);
+            let margin = far_ahead() * depth as i32
+                - i32::from(improving) * ahead_improving()
+                - i32::from(slipped) * 25;
             if guess - margin >= beta {
                 // Certain only of being ahead, not of how far.
                 return beta + (guess - beta) * ahead_trust() / 1024;
