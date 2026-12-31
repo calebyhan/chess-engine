@@ -7,6 +7,7 @@
 # For another size, give tasks and hours: bash submit.sh 50 2
 #
 # With HANDICAP=20 before it, 20% of the games start with a piece or two missing.
+# With NODES=20000 before it, each move gets four times the usual 5,000 nodes.
 set -euo pipefail
 cd "$(dirname "$0")"
 
