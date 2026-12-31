@@ -821,6 +821,19 @@ impl Searcher<'_> {
             }
         }
 
+        // The same if a somewhat shallower search already found far more than
+        // enough.
+        if selective
+            && let Some(e) = entry
+            && e.bound != Bound::Upper
+            && e.depth + 4 >= depth
+            && e.score >= beta + 400
+            && e.score < MATE_BOUND
+            && self.game.position().halfmove_clock() < 90
+        {
+            return beta + 400;
+        }
+
         // If every alternative to the table's move is clearly worse, that move
         // decides the position, so look one ply further after it.
         let mut only_move = None;
