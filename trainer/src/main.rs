@@ -2,6 +2,9 @@
 //!
 //! Usage: trainer <name> <hidden> <superbatches> <shuffled data file>
 //!
+//! With START=<checkpoint folder> it goes on from that network, and LR=<rate> sets the
+//! first learning rate, which should then be low.
+//!
 //! Checkpoints go to `data/networks`. The layout must match `src/network.rs`.
 
 use bullet_lib::{
@@ -129,6 +132,10 @@ fn main() {
     trainer.optimiser.set_params_for_weight("l0w", limits);
     trainer.optimiser.set_params_for_weight("common", limits);
 
+    if let Ok(path) = std::env::var("START") {
+        trainer.load_from_checkpoint(&path);
+    }
+
     let schedule = TrainingSchedule {
         net_id: name.clone(),
         eval_scale: SCALE,
@@ -146,8 +153,8 @@ fn main() {
             value: std::env::var("RESULT_SHARE").map_or(0.3, |s| s.parse().unwrap()),
         },
         lr_scheduler: lr::CosineDecayLR {
-            initial_lr: 0.001,
-            final_lr: 0.000_01,
+            initial_lr: std::env::var("LR").map_or(0.001, |s| s.parse().unwrap()),
+            final_lr: std::env::var("FINAL_LR").map_or(0.000_01, |s| s.parse().unwrap()),
             final_superbatch: superbatches,
         },
         save_rate: 10,
