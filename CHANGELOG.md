@@ -117,8 +117,9 @@ engine named, `b4d5f71` unless noted.
 | Trust a lead more when the evaluation rose with the opponent's last move, against `39474b8` with the openings below | 19,240, 4,665 / 4,477 / 10,098, +3.4 ± 2.7, LLR 2.95. Before that against `4457c74`: 7,844, 1,921 / 1,774 / 4,149, +6.5 ± 4.2, LLR 3.06 | `e54765f`, bench `525093` |
 | Settings tuned a second time, now 39, over 246,605 pairs of games (`20261231-050414-438b2b2d91`), against `3b6c1ae` with the openings below. 14 of the 32 tasks started early and shared only among themselves, so the values are the average of the 14 that shared with all | 14,310, 3,488 / 3,313 / 7,509, +4.2 ± 3.1, LLR 3.10 | `1256eb2`, bench `489185` |
 | The network `full-w`, trained from nothing with 6.5% of its positions from games with random moves, and 39 settings tuned for it over 99,882 pairs of games (`20261231-082639-e3a00c3ea0`), against `d10e200` with the openings below | 6,192, 1,643 / 1,497 / 3,052, +8.2 ± 4.9, LLR 3.05 | `d76c560`, bench `911964` |
+| Shrink the evaluation as pieces come off, against `d1cea98` with the openings below. Not part of the total below | 18,394, 4,410 / 4,193 / 9,791, +4.1 ± 2.7, LLR 3.82. 40 games were lost on time by both sides on two machines; without their shares +4.1 ± 2.8, LLR 3.72 | `ad1f521`, bench `797614` |
 
-All of them together (`acd0bc1`) against the engine before them (`b4d5f71`) in slower games, 20 s plus 200 ms
+The first seven together (`acd0bc1`) against the engine before them (`b4d5f71`) in slower games, 20 s plus 200 ms
 per move, with the usual openings: 15,000 games, 1,836 / 1,304 / 11,860, **+12.3 ± 2.4**, normalised
 +29.1 ± 5.6, none lost on time.
 
@@ -148,6 +149,8 @@ per move, with the usual openings: 15,000 games, 1,836 / 1,304 / 11,860, **+12.3
 | Ask for a larger lead where the evaluation is often wrong, against `d1cea98` | 9,358, 2,190 / 2,278 / 4,890, -3.3 ± 3.8, LLR -3.33, rejected |
 | Reduce less at the root, against `d1cea98` | 25,110, 6,001 / 6,022 / 13,087, -0.3 ± 2.4, LLR -3.15, rejected |
 | Reduce killer moves less, against `d1cea98` | 28,252, 6,704 / 6,713 / 14,835, -0.1 ± 2.2, LLR -3.16, rejected |
+| Trust a lead only where no quiet move is known, against `d1cea98` | 13,594, 3,174 / 3,244 / 7,176, -1.8 ± 3.2, LLR -3.26, rejected |
+| Try more late moves where things get better, fewer where not, against `d1cea98` | 18,792, 4,502 / 4,548 / 9,742, -0.9 ± 2.7, LLR -3.15, rejected |
 
 | Networks, see `networks/README.md` | Games, wins / losses / draws, Elo |
 |---|---|
