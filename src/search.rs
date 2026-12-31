@@ -718,7 +718,8 @@ impl Searcher<'_> {
         if selective && depth <= 9 {
             let margin = far_ahead() * depth as i32 - i32::from(improving) * ahead_improving();
             if guess - margin >= beta {
-                return guess;
+                // A guess proves less than a search, so claim less.
+                return beta + (guess - beta) / 3;
             }
         }
 
@@ -891,7 +892,7 @@ impl Searcher<'_> {
             let mut score = alpha + 1;
             if i > 0 {
                 // Late quiet moves are rarely best, so look less deeply first.
-                let reduction = if reduce && i >= 3 && !is_forcing(m) {
+                let reduction = if reduce && i >= 2 && !is_forcing(m) {
                     let quiet_check = !self.game.position().checkers().is_empty();
                     if quiet_check {
                         0
