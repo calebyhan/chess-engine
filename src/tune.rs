@@ -51,6 +51,8 @@ pub fn set(values: &[i32]) {
 parameters! {
     /// Give up on the opponent's behalf when this far ahead, for each ply left.
     far_ahead = 75 in 20..180;
+    /// How much of what the guess is above the bound to return then, in 1024ths.
+    ahead_trust = 512 in 0..1024;
     /// Look at captures only when this far behind: always, and for each squared ply.
     far_behind_base = 256 in 0..500;
     far_behind_growth = 294 in 30..400;
@@ -81,6 +83,15 @@ parameters! {
     reduce_refute = 1668 in 0..2500;
     reduce_history = 205 in 20..350;
     reduce_unsure = 12 in 0..60;
+    reduce_capture_first = 1024 in 0..2048;
+    /// Look a ply deeper after a reduced move that beat the best by more than the
+    /// first, and a ply less deeply if by less than the second.
+    deeper_after = 50 in 10..150;
+    shallower_below = 8 in 0..40;
+    /// Try captures against a bound this much higher.
+    high_capture = 200 in 80..400;
+    /// Skip captures that win nothing when further behind than this.
+    capture_hope = 200 in 50..500;
     /// How much worse all others must be to look deeper after a move, in 64ths
     /// for each ply left, and how much more to look deeper still.
     singular_margin = 55 in 16..192;
