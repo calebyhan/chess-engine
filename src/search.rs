@@ -1021,6 +1021,16 @@ impl Searcher<'_> {
                 }
             }
         }
+        // A quiet move that is best without refuting is worth remembering too.
+        if best < beta
+            && excluded.is_none()
+            && depth >= 2
+            && let Some(m) = best_move
+            && !is_forcing(m)
+        {
+            let bonus = ((depth * depth) as i32 * reward()).min(reward_limit());
+            self.adjust_history(m, bonus / 2, ply);
+        }
         if excluded.is_some() {
             // No other move is as bad as can be.
             return best.max(-MATE_BOUND);
