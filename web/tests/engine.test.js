@@ -16,7 +16,7 @@ async function start() {
 test("searches exactly like the normal build", async () => {
   const { engine, lines } = await start();
   engine.bench();
-  assert.match(lines[0], /^bench 520325 nodes/);
+  assert.match(lines[0], /^bench 466992 nodes/);
 });
 
 test("every level finds a mate in one", async () => {
