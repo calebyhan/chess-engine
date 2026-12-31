@@ -731,7 +731,7 @@ impl Searcher<'_> {
         {
             if reduced >= 3 && now <= -before {
                 depth += 1;
-            } else if depth >= 2 && now + before > 170 {
+            } else if depth >= 2 && now + before > hindsight_less() {
                 depth -= 1;
             }
         }
@@ -744,7 +744,7 @@ impl Searcher<'_> {
                 && matches!((self.evals[ply], self.evals[ply - 1]), (Some(now), Some(before)) if now > -before + 10);
             let margin = far_ahead() * depth as i32
                 - i32::from(improving) * ahead_improving()
-                - i32::from(slipped) * 25;
+                - i32::from(slipped) * ahead_slipped();
             if guess - margin >= beta {
                 // Certain only of being ahead, not of how far.
                 return beta + (guess - beta) * ahead_trust() / 1024;
@@ -1020,7 +1020,7 @@ impl Searcher<'_> {
                     if score >= beta {
                         if !is_forcing(m) {
                             // Winning by a lot says more about the move.
-                            let clear = u32::from(best > beta + 60);
+                            let clear = u32::from(best > beta + clear_win());
                             self.reward_quiet(m, &moves[..i], depth + clear, ply);
                         }
                         break;

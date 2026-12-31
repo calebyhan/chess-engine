@@ -72,6 +72,7 @@ parameters! {
     late_growth = 46 in 8..96;
     /// Change the margin or the reduction when the evaluation has risen or not.
     ahead_improving = 41 in 0..160;
+    ahead_slipped = 25 in 0..100;
     reduce_falling = 446 in 0..1400;
     /// Skip moves that lose this much, times the depth or its square.
     losing_capture = 90 in 30..250;
@@ -88,6 +89,8 @@ parameters! {
     /// first, and a ply less deeply if by less than the second.
     deeper_after = 45 in 10..150;
     shallower_below = 15 in 0..40;
+    /// Look a ply less deeply after a reduction if both evaluations add up to this.
+    hindsight_less = 170 in 40..350;
     /// Try captures against a bound this much higher.
     high_capture = 267 in 80..400;
     /// Skip captures that win nothing when further behind than this.
@@ -96,13 +99,15 @@ parameters! {
     /// for each ply left, and how much more to look deeper still.
     singular_margin = 100 in 16..192;
     singular_twice = 13 in 2..100;
+    /// A move that beats the bound by this much counts as found a ply deeper.
+    clear_win = 60 in 10..200;
     /// History for each squared ply, up to a limit.
-    reward = 59 in 4..64;
+    reward = 59 in 4..128;
     reward_limit = 4026 in 500..6000;
-    penalty = 47 in 4..64;
+    penalty = 47 in 4..128;
     penalty_limit = 1630 in 500..6000;
     /// Half the first window around the last score.
-    window = 34 in 6..50;
+    window = 34 in 6..80;
     /// How far to trust corrections of the evaluation, in 128ths, and how fast
     /// to learn them, in 1024ths.
     correction_weight = 126 in 20..160;
