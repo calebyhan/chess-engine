@@ -738,7 +738,7 @@ impl Searcher<'_> {
             let margin = far_ahead() * depth as i32 - i32::from(improving) * ahead_improving();
             if guess - margin >= beta {
                 // Certain only of being ahead, not of how far.
-                return (guess + beta) / 2;
+                return beta + (guess - beta) * ahead_trust() / 1024;
             }
         }
 
@@ -781,7 +781,7 @@ impl Searcher<'_> {
 
         // If a capture beats even a higher bound in a shallower search, a full
         // one will hardly say otherwise.
-        let high = beta + 200;
+        let high = beta + high_capture();
         if selective
             && depth >= 5
             && high < MATE_BOUND
@@ -969,7 +969,7 @@ impl Searcher<'_> {
                             - quiet_rank * reduce_history() / 1024
                             + i32::from(!improving) * reduce_falling()
                             // If a capture is best here, quiet moves rarely are.
-                            + i32::from(capture_first && !is_forcing(m)) * 1024
+                            + i32::from(capture_first && !is_forcing(m)) * reduce_capture_first()
                             // Where the evaluation is often wrong, look closer.
                             - unsure * reduce_unsure();
                         (take / 1024).clamp(0, depth as i32 - 2) as u32
@@ -983,8 +983,9 @@ impl Searcher<'_> {
                 self.reduced[ply + 1] = 0;
                 if reduction > 0 && score > alpha && !self.aborted {
                     // Look deeper if it did much better, less if it just did.
-                    let next = depth - 1 + u32::from(score > best + 50 && best > -MATE_BOUND)
-                        - u32::from(score < best + 8 && depth > 3);
+                    let next = depth - 1
+                        + u32::from(score > best + deeper_after() && best > -MATE_BOUND)
+                        - u32::from(score < best + shallower_below() && depth > 3);
                     if next > depth - 1 - reduction {
                         score = -self.negamax(null, -alpha, next, ply + 1, !refute);
                     }
@@ -1106,7 +1107,7 @@ impl Searcher<'_> {
         for &m in moves.iter() {
             // A capture that wins nothing does not catch up from far behind.
             if !in_check && !self.limits.full_width && beta.abs() < MATE_BOUND {
-                let hope = stand + 200;
+                let hope = stand + capture_hope();
                 if hope <= alpha && exchange_below(self.game.position(), m, 1) {
                     best = best.max(hope);
                     continue;
