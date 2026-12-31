@@ -1067,6 +1067,10 @@ impl Searcher<'_> {
             // The side to move can usually do at least as well by not capturing.
             best = self.evaluate(ply);
             if best >= beta {
+                // Certain only of reaching the bound, not of how far beyond.
+                if !self.limits.full_width && best.abs() < DECIDED && beta.abs() < DECIDED {
+                    best = (best + beta) / 2;
+                }
                 return best;
             }
             alpha = alpha.max(best);
