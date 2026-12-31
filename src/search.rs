@@ -851,6 +851,7 @@ impl Searcher<'_> {
             Some(&m) if ply == 0 => Some(m),
             _ => entry.and_then(|e| e.best),
         };
+        let capture_first = first.is_some_and(is_forcing);
         let mut ranks = [0; MAX_MOVES];
         for (i, (rank, &m)) in ranks.iter_mut().zip(moves.iter()).enumerate() {
             // Among equals the first generated goes first.
@@ -906,6 +907,12 @@ impl Searcher<'_> {
                 continue;
             }
             self.played[ply] = Some(self.piece_square(m));
+            // Captures that lose material are as doubtful as quiet moves.
+            let losing =
+                reduce && i >= 3 && is_forcing(m) && exchange_below(self.game.position(), m, 0);
+            if reduce && is_forcing(m) {
+                quiet_rank = 0;
+            }
             if reduce && !is_forcing(m) {
                 quiet_rank = self.quiet_history(m, ply);
             }
@@ -930,7 +937,8 @@ impl Searcher<'_> {
             let mut score = alpha + 1;
             if i > 0 {
                 // Late quiet moves are rarely best, so look less deeply first.
-                let reduction = if reduce && i >= 3 && !is_forcing(m) {
+                let from = if beta - original_alpha == 1 { 1 } else { 3 };
+                let reduction = if reduce && (losing || i >= from && !is_forcing(m)) {
                     let quiet_check = !self.game.position().checkers().is_empty();
                     if quiet_check {
                         0
@@ -941,6 +949,8 @@ impl Searcher<'_> {
                             + i32::from(refute) * reduce_refute()
                             - quiet_rank * reduce_history() / 1024
                             + i32::from(!improving) * reduce_falling()
+                            // If a capture is best here, quiet moves rarely are.
+                            + i32::from(capture_first && !is_forcing(m)) * 1024
                             // Where the evaluation is often wrong, look closer.
                             - unsure * reduce_unsure();
                         (take / 1024).clamp(0, depth as i32 - 2) as u32
@@ -951,7 +961,12 @@ impl Searcher<'_> {
                 let null = -alpha - 1;
                 score = -self.negamax(null, -alpha, depth - 1 - reduction, ply + 1, true);
                 if reduction > 0 && score > alpha && !self.aborted {
-                    score = -self.negamax(null, -alpha, depth - 1, ply + 1, !refute);
+                    // Look deeper if it did much better, less if it just did.
+                    let next = depth - 1 + u32::from(score > best + 50 && best > -MATE_BOUND)
+                        - u32::from(score < best + 8 && depth > 3);
+                    if next > depth - 1 - reduction {
+                        score = -self.negamax(null, -alpha, next, ply + 1, !refute);
+                    }
                 }
             }
             if i == 0 || (score > alpha && score < beta && !self.aborted) {
