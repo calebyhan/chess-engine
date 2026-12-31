@@ -659,7 +659,10 @@ impl Searcher<'_> {
                 Bound::Lower => e.score >= beta,
                 Bound::Upper => e.score <= alpha,
             };
-            if decided {
+            // Look again where the score is not of the kind that was expected.
+            let fits =
+                beta - alpha > 1 || depth <= 5 || e.depth > depth || refute == (e.score >= beta);
+            if decided && fits {
                 return e.score;
             }
         }
