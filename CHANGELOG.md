@@ -142,6 +142,12 @@ per move, with the usual openings: 15,000 games, 1,836 / 1,304 / 11,860, **+12.3
 | Reduce late captures a little | 10,490, 2,436 / 2,519 / 5,535, -2.7 ± 3.6, LLR -3.28, rejected |
 | Correct the evaluation by rooks and queens too, against `8f8055c` | 3,750, 821 / 945 / 1,984, -11.5 ± 6.1, LLR -3.63, rejected |
 | Correct the evaluation by the move four plies before too, against `8f8055c` | 45,848, 11,009 / 10,941 / 23,898, +0.5 ± 1.8, LLR -2.98, rejected |
+| Judge losing moves by their reduced depth | 42,686, 10,396 / 10,112 / 22,178, +2.3 ± 1.8, LLR 2.96, accepted. Against `3b6c1ae`: 60,000, 14,515 / 14,279 / 31,206, +1.4 ± 1.5, LLR -0.10, undecided |
+| Reduce more where no refutation is known | 14,000, 3,333 / 3,362 / 7,305, -0.7 ± 3.2, LLR -2.19, stopped |
+| Look for moves without alternative at lower depth | 12,750, 2,950 / 2,986 / 6,814, -1.0 ± 3.3, LLR -2.26, stopped |
+| Ask for a larger lead where the evaluation is often wrong, against `d1cea98` | 9,358, 2,190 / 2,278 / 4,890, -3.3 ± 3.8, LLR -3.33, rejected |
+| Reduce less at the root, against `d1cea98` | 25,110, 6,001 / 6,022 / 13,087, -0.3 ± 2.4, LLR -3.15, rejected |
+| Reduce killer moves less, against `d1cea98` | 28,252, 6,704 / 6,713 / 14,835, -0.1 ± 2.2, LLR -3.16, rejected |
 
 | Networks, see `networks/README.md` | Games, wins / losses / draws, Elo |
 |---|---|
