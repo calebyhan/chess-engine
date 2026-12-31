@@ -110,7 +110,7 @@
         <figure>
           <figcaption class="first">Positions behind each network the engine used</figcaption>
           <div id="data" class="lines amounts"></div>
-          <figcaption>The network has about 4.9 million weights. It learned from 2.33 billion positions, all from the engine’s own games.</figcaption>
+          <figcaption>The network has about 4.9 million weights. It learned from 2.49 billion positions, all from the engine’s own games.</figcaption>
         </figure>
       </section>
 
@@ -166,7 +166,7 @@
           <h2>Second chances</h2>
           <p>After that week, 27 tests had ended undecided. A small gain hides easily in 8,000 games. So on December 30, 13 of those ideas came back in five groups, with up to 60,000 games to prove themselves.</p>
           <p>Three of the groups passed: stopping early in more places, using the clock more freely, and spending less time on late moves. The last one gains only about 2 points, which took 31,138 games to show.</p>
-          <p>Together they beat the version before them by about 14 points, in 15,000 slower games. The 3608 was measured before any of this and hasn’t been measured again.</p>
+          <p>Together they beat the version before them by about 14 points, in 15,000 slower games.</p>
         </div>
         <figure>
           <div class="matches">
@@ -176,6 +176,25 @@
             <div class="match" data-match="1658 12287 1055"><p><b>All three, in slower games</b></p></div>
           </div>
           <figcaption>Won, drawn and lost against the version before each change.</figcaption>
+        </figure>
+      </section>
+
+      <section class="chapter">
+        <div class="text">
+          <h2>One night, 28 tests</h2>
+          <p>By the end of the year the tests could run through the night on their own. By the morning of December 31, 28 more had finished, and 7 of the changes stayed.</p>
+          <p>One of them was a new network. Some of its lessons came from games where one move in 25 was random, so it saw the messy positions that good play avoids. Four attempts to retrain the old network instead all lost.</p>
+          <p>Timing matters as well. Correcting the evaluation by where the knights and bishops stand passed its first match. Once other changes had gone in, the same idea was worth nothing, and it was left out.</p>
+          <p>The seven changes together beat the version from the evening before by about 12 points, in 15,000 slower games. The 3608 was measured before December 30 and hasn’t been measured again.</p>
+        </div>
+        <figure>
+          <div class="matches">
+            <div class="match" data-match="1643 3052 1497"><p><b>New network</b></p></div>
+            <div class="match" data-match="2460 4939 2301"><p><b>Knights and bishops, at first</b></p></div>
+            <div class="match" data-match="4836 10835 4867"><p><b>Knights and bishops, later</b></p></div>
+            <div class="match" data-match="1836 11860 1304"><p><b>All seven, in slower games</b></p></div>
+          </div>
+          <figcaption>Won, drawn and lost. The first three matches began from unbalanced openings, which leave fewer draws and show small differences sooner.</figcaption>
         </figure>
       </section>
 

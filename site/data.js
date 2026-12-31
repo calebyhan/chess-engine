@@ -47,6 +47,7 @@ export const data = [
   ["Rounds three to five", 1350, 1536],
   ["Rounds three to six", 1670, 1536],
   ["Rounds three to eight", 2333, 1536],
+  ["With random moves too", 2494, 1536],
 ];
 
 // Every tested change: name, type, stage, wins, losses, draws, Elo, error, outcome, commit.
@@ -200,7 +201,7 @@ const rows = [
   ["Settings tuned for the network that sees attacks", T, 8, 414, 445, 2333, -3.4, 6.0, "rejected"],
   ["Small network answers first, 128 hidden values", N, 8, 70, 166, 550, -42.6, 12.6, "rejected"],
   ["Small network answers first, 256 hidden values", N, 8, 64, 131, 597, -29.5, 11.2, "rejected"],
-  // Fixes and second chances, from December 30
+  // Fixes and second chances, December 30
   ["Notice a repetition that can be forced at once", S, 9, 931, 861, 6208, 3.0, 3.4, "fix", "94bbe07"],
   ["Three undecided ideas on stopping early, together", S, 9, 823, 686, 4987, 7.3, 3.9, "kept", "3584803"],
   ["Two undecided ideas on thinking time, together", S, 9, 1273, 1124, 7939, 5.0, 3.0, "kept", "16615cc"],
@@ -208,6 +209,35 @@ const rows = [
   ["Use remembered scores only in narrow windows", S, 9, 831, 861, 6308, -1.3, 3.3, "rejected"],
   ["Two undecided ideas on ordering moves, together", S, 9, 1730, 1777, 11555, -1.1, 2.5, "rejected"],
   ["Two undecided ideas for when far ahead and for quiet moves, together", S, 9, 998, 1065, 6787, -2.6, 3.3, "rejected"],
+  // The night to December 31. An idea that was tried on several versions is here with its last match.
+  ["Correct a reduction once its position is seen", S, 10, 2120, 1963, 12025, 3.4, 2.5, "kept", "f1f4ee5"],
+  ["Automatic tuning for the new rules, 36 settings", T, 10, 3358, 3176, 7162, 4.6, 3.3, "kept", "07f23a5"],
+  ["Look less deeply once the score beats the window", S, 10, 2071, 1925, 4548, 5.9, 4.0, "kept", "562b1b9"],
+  ["Learn more from moves that win by a lot", S, 10, 1751, 1602, 3593, 7.5, 4.5, "kept", "e4d78a9"],
+  ["Trust a lead more after a slip of the opponent", S, 10, 4665, 4477, 10098, 3.4, 2.7, "kept", "e54765f"],
+  ["Second automatic tuning of the night, 39 settings", T, 10, 3488, 3313, 7509, 4.2, 3.1, "kept", "1256eb2"],
+  ["Network trained on games with random moves too, with its own settings", N, 10, 1643, 1497, 3052, 8.2, 4.9, "kept", "d76c560"],
+  ["Average a score above the bound with the bound", S, 10, 1069, 1145, 6538, -3.0, 3.5, "rejected"],
+  ["Learn from the second look at a reduced move", S, 10, 2460, 2499, 14683, -0.7, 2.3, "rejected"],
+  ["Return less when standing still is good enough", S, 10, 3059, 3071, 19064, -0.2, 2.0, "rejected"],
+  ["Learn from remembered moves that already refute", S, 10, 1132, 1205, 7167, -2.7, 3.3, "rejected"],
+  ["Pass only where a refutation is expected", S, 10, 2666, 2738, 5932, -2.2, 3.6, "rejected"],
+  ["Distrust remembered scores of the unexpected kind", S, 10, 2723, 2792, 6121, -2.1, 3.4, "rejected"],
+  ["Skip captures that win too little to catch up", S, 10, 1038, 1152, 2212, -9.0, 5.9, "rejected"],
+  ["Judge hopeless quiet moves by their history too", S, 10, 6166, 6182, 13560, -0.2, 2.3, "rejected"],
+  ["Correct the evaluation by knights and bishops too", S, 10, 4836, 4867, 10835, -0.5, 2.6, "rejected"],
+  ["Look three plies deeper after a move that is far the best", S, 10, 14227, 13992, 31781, 1.4, 1.5, "undecided"],
+  ["Only the best three captures in the capture search", S, 10, 2049, 2127, 4624, -3.1, 4.0, "rejected"],
+  ["Search less deeply where the known move is from a shallow search", S, 10, 7139, 7151, 15950, -0.1, 2.1, "rejected"],
+  ["Reduce late captures a little", S, 10, 2436, 2519, 5535, -2.7, 3.6, "rejected"],
+  ["Correct the evaluation by rooks and queens too", S, 10, 821, 945, 1984, -11.5, 6.1, "rejected"],
+  ["Correct the evaluation by the move four plies before too", S, 10, 11009, 10941, 23898, 0.5, 1.8, "rejected"],
+  ["Retrain the network on some deeper games", N, 10, 533, 622, 3091, -7.3, 5.3, "rejected"],
+  ["Retrain it on some deeper and some uneven games", N, 10, 520, 665, 1055, -22.5, 8.4, "rejected"],
+  ["The same, retrained for longer", N, 10, 346, 476, 728, -29.2, 10.3, "rejected"],
+  ["Retrain it on games with random moves", N, 10, 748, 860, 1798, -11.4, 6.4, "rejected"],
+  ["Network trained on games with random moves too, first match", N, 10, 2255, 2098, 4393, 6.2, 4.1, "replaced"],
+  ["That network, with the settings of the old one", N, 10, 7952, 7756, 15198, 2.2, 2.2, "undecided"],
 ];
 
 export const experiments = rows.map(([name, type, stage, wins, losses, draws, elo, error, outcome, commit]) => ({
@@ -221,7 +251,8 @@ export const stages = {
   5: "First network, December 23",
   6: "Growing the network, December 23 and 24",
   8: "Stronger search and larger networks, December 24 to 28",
-  9: "Fixes and second chances, from December 30",
+  9: "Fixes and second chances, December 30",
+  10: "A night of new ideas, December 31",
 };
 
 // A game between two versions of the engine on December 22. The newer one has Black.
