@@ -666,12 +666,15 @@ impl Searcher<'_> {
 
         // Without a move to try first the search is slow, and the position has
         // not mattered so far. Next time there will be one.
-        let depth =
-            if depth >= 4 && !self.limits.full_width && entry.is_none_or(|e| e.best.is_none()) {
-                depth - 1
-            } else {
-                depth
-            };
+        // Much the same goes for a move from a much shallower search.
+        let depth = if !self.limits.full_width
+            && (depth >= 4 && entry.is_none_or(|e| e.best.is_none())
+                || depth >= 8 && refute && entry.is_some_and(|e| e.depth + 5 <= depth))
+        {
+            depth - 1
+        } else {
+            depth
+        };
 
         let pos = self.game.position();
         let side = pos.side_to_move();
