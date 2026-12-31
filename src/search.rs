@@ -884,7 +884,6 @@ impl Searcher<'_> {
         } else {
             INFINITY
         };
-        let hopeless = hope <= alpha;
         let reduce = depth >= 3 && !in_check && !self.limits.full_width;
         let mut best = -INFINITY;
         let mut best_move = None;
@@ -932,7 +931,7 @@ impl Searcher<'_> {
             if reduce && is_forcing(m) {
                 quiet_rank = 0;
             }
-            if reduce && !is_forcing(m) {
+            if !is_forcing(m) && (reduce || hope < INFINITY) {
                 quiet_rank = self.quiet_history(m, ply);
             }
             let undo = self.make(m);
@@ -940,7 +939,13 @@ impl Searcher<'_> {
                 self.table.prefetch(self.game.position().hash());
             }
             // At least one move is always searched, so the score means something.
-            if hopeless
+            // Moves that have done well before get more of a chance.
+            let hope = if hope < INFINITY && !is_forcing(m) {
+                hope + quiet_rank / 128
+            } else {
+                hope
+            };
+            if hope <= alpha
                 && i > 0
                 && best > -MATE_BOUND
                 && !is_forcing(m)
