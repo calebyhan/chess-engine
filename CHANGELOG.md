@@ -116,6 +116,7 @@ engine named, `b4d5f71` unless noted.
 | Learn from a quiet move as if it were found a ply deeper when it beats the bound by more than 60, against `8f8055c` with the openings below | 6,946, 1,751 / 1,602 / 3,593, +7.5 ± 4.5, LLR 3.15. Before that against `4457c74`: 44,348, 10,736 / 10,431 / 23,181, +2.4 ± 1.8, LLR 3.29 | `e4d78a9`, bench `466763` |
 | Trust a lead more when the evaluation rose with the opponent's last move, against `39474b8` with the openings below | 19,240, 4,665 / 4,477 / 10,098, +3.4 ± 2.7, LLR 2.95. Before that against `4457c74`: 7,844, 1,921 / 1,774 / 4,149, +6.5 ± 4.2, LLR 3.06 | `e54765f`, bench `525093` |
 | Settings tuned a second time, now 39, over 246,605 pairs of games (`20261231-050414-438b2b2d91`), against `3b6c1ae` with the openings below. 14 of the 32 tasks started early and shared only among themselves, so the values are the average of the 14 that shared with all | 14,310, 3,488 / 3,313 / 7,509, +4.2 ± 3.1, LLR 3.10 | `1256eb2`, bench `489185` |
+| The network `full-w`, trained from nothing with 6.5% of its positions from games with random moves, and 39 settings tuned for it over 99,882 pairs of games (`20261231-082639-e3a00c3ea0`), against `d10e200` with the openings below | 6,192, 1,643 / 1,497 / 3,052, +8.2 ± 4.9, LLR 3.05 | `d76c560`, bench `911964` |
 
 Unbalanced openings, `UHO_Lichess_4852_v1.epd` (SHA-256 `7a7f6470615a...`) from the Stockfish project, show
 differences more clearly. `a39d848` against `e4018e4`, 15,000 games with each:

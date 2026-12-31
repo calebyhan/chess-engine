@@ -284,3 +284,51 @@ off. The errors above were measured before. For the network in the engine,
 `r345678s-h1536-LMK-400`, they are now 0.009244, 0.008086, 0.008069, 0.008573, 0.008577 and
 0.008427 on part 0 of the held-out tasks of runs `14336014`, `14399703`, `14462366`,
 `14500409`, `14511645` and `14520098`.
+
+## Networks of the night (2026-12-31)
+
+All have the shape of `r345678s-h1536-LMK-400` and went through `arrange` with part 0 of task 50 of
+run `14336014`. A superbatch is about 100 million positions, and the learning rate falls along a cosine.
+
+New data, made by the tip of the branch `finetune` and by `61aa41b` with the changes of the branch `wander`:
+
+| Run | Settings | Positions | Games |
+|---|---|---|---|
+| `15015046` | 20,000 nodes per move instead of 5,000 | 76,708,371 | 661,703 |
+| `15050344` | 5,000 nodes per move, 4% of the moves random (`STRAY=4` on the branch `wander`) | 166,093,372 | 2,166,630 |
+
+`full-w`, in the engine since `d76c560`:
+
+- SHA-256: `66b4c4846f232db301cffcaba7e184b9ead41f50def44d4bcd1de670f9db7fd6`,
+  `bd3556d6030d0b86eb67e78737cbc166368804abd0885318a48ecdc1292e25c3` as trained
+- Data: 2,494,619,847 positions. Tasks 1 to 49 of `14336014`; 1 to 31 of `14373707`, `14385268`,
+  `14399703`, `14462366` and `14475834`; 1 to 10 of `14413951`; 1 to 29 of `15050344`
+- Training: from nothing, 400 superbatches, learning rate from 0.001 down to 0.00001, 30% game result,
+  2 hours 10 minutes on an L40S
+
+The others started from the network in the engine at the time, with the trainer of the branch
+`finetune`, and ended at a learning rate of 0.000001. None is in the engine:
+
+| Network | SHA-256 as trained, arranged | Positions | Superbatches | First learning rate | Game result |
+|---|---|---|---|---|---|
+| `ft-w` | `924e39e85180`, `adcf9761a5cc` | 1,224,386,715: `14336014`, `14462366`, `15050344` and 5 tasks of `14413951` | 60 | 0.0002 | 30% |
+| `ft-deep` | `04c08df8cfcc`, `898e9a0b351d` | 73,779,228: tasks 1 to 29 of `15015046` | 10 | 0.00005 | 30% |
+| `ft-mix` | `2e9ea71e924a`, `ddd43a2d50f5` | 658,370,115: those and tasks 1 to 29 of `14462366` and `14475834` | 30 | 0.0001 | 30% |
+| `ft-mix-r1` | `52c2bba3246a`, `4a73dde51bce` | as `ft-mix` | 30 | 0.0001 | 10% |
+| `ft-mixhot` | `b2868c053d1d`, `805ee2de3dc3` | as `ft-mix` | 40 | 0.0003 | 30% |
+| `ft-deep78-long` | `fb2e2ded30ea`, `d522383d98e2` | as `ft-mix` | 100 | 0.0005 | 30% |
+| `ft-mix-u` | `b2399c9a9dd8`, `c4db375ad40f` | 673,975,286: those and tasks 1 to 5 of `14413951` | 40 | 0.0002 | 30% |
+| `ft-long-u` | `520f85c8f8ab`, `84b5c27921db` | as `ft-mix-u` | 100 | 0.0005 | 30% |
+
+Error on part 0 of the held-out tasks (50, 32, 32, 30 and 30):
+
+| Run | `r345678s-h1536-LMK-400` | `full-w` | `ft-w` | `ft-mix` | `ft-mix-u` | `ft-long-u` | `ft-deep78-long` |
+|---|---|---|---|---|---|---|---|
+| `14336014` | 0.009244 | 0.009278 | 0.009151 | 0.010736 | 0.010741 | 0.010890 | 0.010817 |
+| `14399703` | 0.008086 | 0.007997 | 0.008322 | 0.008208 | 0.008258 | 0.008390 | 0.008365 |
+| `14462366` | 0.008069 | 0.007994 | 0.008320 | 0.007932 | 0.007973 | 0.008103 | 0.008091 |
+| `15015046` | 0.008018 | 0.007954 | 0.008404 | 0.007286 | 0.007380 | 0.007534 | 0.007561 |
+| `15050344` | 0.006328 | 0.006192 | 0.006462 | | | | |
+
+`ft-deep`, `ft-mix`, `ft-mix-r1` and `ft-mixhot` fail the test that a queen up scores more than 800.
+The matches are in `CHANGELOG.md`.
