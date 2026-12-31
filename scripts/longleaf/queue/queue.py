@@ -48,6 +48,7 @@ MODES = {
 LIMIT = math.log(0.95 / 0.05)
 UNIT = 800 / math.log(10)
 TC = "5+0.05"
+BOOK = "8moves_v3.pgn"
 # Before this many pairs the spread is not known well enough to decide.
 MIN_PAIRS = 200
 BAD = re.compile(r"loses on time|illegal move|disconnect|stall|crash")
@@ -134,6 +135,14 @@ def judge(pairs, elo0, elo1):
     t0, t1 = elo0 / UNIT, elo1 / UNIT
     llr = total * math.log((1 + 2 * (t - t0) ** 2) / (1 + 2 * (t - t1) ** 2)) / 2
     return elo(mean), (elo(mean + error) - elo(mean - error)) / 2, llr
+
+
+def normalised(pairs):
+    """Normalised Elo and its 95% error. It tells how many games a decision takes."""
+    total = sum(pairs)
+    mean = sum(n * i / 4 for i, n in enumerate(pairs)) / total
+    spread = sum(n * (i / 4 - mean) ** 2 for i, n in enumerate(pairs)) / total
+    return UNIT * (mean - 0.5) / math.sqrt(2 * spread), UNIT * 1.96 / math.sqrt(2 * total)
 
 
 # --- One test ---------------------------------------------------------------
@@ -235,14 +244,17 @@ class Test:
         submitted = sum(j["shares"] for j in self.state["jobs"])
         left = most // (2 * ROUNDS) - submitted
         if left <= 0 and not going:
-            return self.finish("MEASURED" if self.state["mode"] == "measure" else "UNDECIDED")
+            if self.state["mode"] == "measure":
+                return self.finish("MEASURED", "normalised %+.1f ± %.1f" % normalised(pairs))
+            return self.finish("UNDECIDED")
         wanted = min(shares - going, left)
         # In groups, not one by one, to go easy on the scheduler.
         if wanted > 0 and (wanted >= min(8, left) or not going):
             # All shares shuffle the book alike, and each starts further on in it.
             control = self.state.get("tc", TC)
-            settings = "ALL,FIRST=%d,ROUNDS=%d,NEW=%s,BASE=%s,SEED=%d,TC=%s" % (
+            settings = "ALL,FIRST=%d,ROUNDS=%d,NEW=%s,BASE=%s,SEED=%d,TC=%s,BOOK=%s" % (
                 submitted, ROUNDS, self.state["new"], self.state["base"], self.state["seed"], control,
+                self.state.get("book", BOOK),
             )
             job = submit(
                 "--array=1-%d" % wanted, "--export=" + settings, "--time=%d" % minutes(control),
@@ -317,6 +329,8 @@ def start_controller():
 
 
 def add(args):
+    if not re.match(r"^[\w.-]+\.(pgn|epd)$", args.book) or not os.path.exists(path("tools", args.book)):
+        sys.exit("No such book in tools: " + args.book)
     commits = []
     for revision in (args.new, args.base):
         commits.append(call("git", "--git-dir", path("repo.git"), "rev-parse", "--short=10", "--verify", revision + "^{commit}").strip())
@@ -327,7 +341,7 @@ def add(args):
     os.makedirs(path("tests", name))
     write(path("tests", name, "state.json"), json.dumps({
         "new": commits[0], "base": commits[1], "mode": args.mode, "status": "QUEUED",
-        "skip_tests": args.skip_tests, "tc": args.tc, "seed": int(time.time()) % 1000000, "jobs": [],
+        "skip_tests": args.skip_tests, "tc": args.tc, "book": args.book, "seed": int(time.time()) % 1000000, "jobs": [],
     }, indent=1))
     if "chess-queue" not in call("squeue", "--me", "-h", "-o", "%j").split():
         start_controller()
@@ -348,6 +362,7 @@ def main():
     a.add_argument("base")
     a.add_argument("--mode", choices=sorted(MODES), default="gain")
     a.add_argument("--tc", type=time_control, default=TC, help="seconds, or seconds+increment")
+    a.add_argument("--book", default=BOOK, help="a .pgn or .epd file in tools")
     a.add_argument("--name")
     a.add_argument("--skip-tests", action="store_true")
     commands.add_parser("status")

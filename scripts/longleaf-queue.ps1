@@ -17,6 +17,8 @@ param(
     [ValidateSet('gain', 'large', 'keep', 'measure')] [string] $Mode = 'gain',
     # Seconds for a game and for each move.
     [ValidatePattern('^\d+(\.\d+)?(\+\d+(\.\d+)?)?$')] [string] $TimeControl = '5+0.05',
+    # A file of openings in the folder tools of the matches.
+    [ValidatePattern('^[\w.-]+\.(pgn|epd)$')] [string] $Book = '8moves_v3.pgn',
     # Do not run the engine's tests before the match.
     [switch] $SkipTests,
     [switch] $Setup,
@@ -79,4 +81,4 @@ try {
 finally { $env:GIT_SSH_COMMAND = $oldCommand }
 $label = $New -replace '[^A-Za-z0-9.-]+', '-'
 $more = if ($SkipTests) { ' --skip-tests' }
-Invoke-Cluster "$place && python3 queue.py add $($commits[0]) $($commits[1]) --mode $Mode --tc $TimeControl --name=$label$more"
+Invoke-Cluster "$place && python3 queue.py add $($commits[0]) $($commits[1]) --mode $Mode --tc $TimeControl --book $Book --name=$label$more"

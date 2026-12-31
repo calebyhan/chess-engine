@@ -23,7 +23,7 @@ share=$((FIRST + SLURM_ARRAY_TASK_ID - 1))
 # move 34 the score is within 0.2 for 8 moves.
 "$tools/fastchess" -engine cmd="$top/builds/$NEW/chess-engine" name=new \
     -engine cmd="$top/builds/$BASE/chess-engine" name=base \
-    -each tc="${TC:-5+0.05}" -openings file="$tools/8moves_v3.pgn" format=pgn order=random \
+    -each tc="${TC:-5+0.05}" -openings file="$tools/${BOOK:=8moves_v3.pgn}" format="${BOOK##*.}" order=random \
     start=$((share * ROUNDS + 1)) -srand "$SEED" \
     -resign movecount=3 score=600 twosided=true -draw movenumber=34 movecount=8 score=20 \
     -rounds "$ROUNDS" -repeat -concurrency "${GAMES:-8}" -ratinginterval 25 \

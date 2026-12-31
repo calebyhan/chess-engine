@@ -58,7 +58,8 @@ Finished tests are in `chess-queue/results.tsv`, everything else in `chess-queue
 Ten normalised Elo are about 4.7 ordinary ones for this engine. With the older limits of
 0 against 10 and 8,000 games, a change that really gains 2 Elo passed about one time in six.
 
-`-TimeControl 20+0.2` plays at another time control than the usual 5 s plus 50 ms.
+`-TimeControl 20+0.2` plays at another time control than the usual 5 s plus 50 ms,
+and `-Book FILE.epd` with other openings from `chess-match/tools`.
 
 Games end early when both engines agree: one side 6 pawns up for 3 moves each, or after
 move 34 a score within 0.2 for 8 moves each. `queue/early_end.py` tells how many results
