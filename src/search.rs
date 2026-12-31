@@ -1068,7 +1068,7 @@ impl Searcher<'_> {
         }
         moves[..forcing].sort_unstable_by_key(|&m| Reverse(self.capture_rank(m)));
         for &m in moves.iter() {
-            // Nor does one that wins too little to catch up.
+            // A capture that wins nothing does not catch up from far behind.
             if !in_check && !self.limits.full_width && beta.abs() < MATE_BOUND {
                 let hope = stand + 200;
                 if hope <= alpha && exchange_below(self.game.position(), m, 1) {
