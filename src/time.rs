@@ -42,8 +42,8 @@ impl Clock {
         let moves = self.moves_to_go.unwrap_or(EXPECTED_MOVES);
         let share =
             available / moves.clamp(1, EXPECTED_MOVES) + self.increment[side.index()].mul_f64(0.75);
-        // Never stake more than half of what is left on one move.
-        let hard = share.mul_f64(4.0).min(available / 2).max(MINIMUM);
+        // Never stake more than a fifth of what is left on one move.
+        let hard = share.mul_f64(4.0).min(available / 5).max(MINIMUM);
         Budget {
             soft: Some(share.mul_f64(0.6).min(hard)),
             hard: Some(hard),
