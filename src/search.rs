@@ -164,6 +164,7 @@ pub fn search(
         evals: [None; MAX_PLY],
         excluded: [None; MAX_PLY + 1],
         passed_at: None,
+        reduced: [0; MAX_PLY + 2],
     };
     // How many iterations in a row have chosen the same move.
     let mut unchanged = 0usize;
@@ -338,6 +339,8 @@ struct Searcher<'a> {
     evals: [Option<i32>; MAX_PLY],
     /// The move left out at each ply while looking for an alternative to it.
     excluded: [Option<Move>; MAX_PLY + 1],
+    /// By how much the search of the position at each ply is reduced.
+    reduced: [u32; MAX_PLY + 2],
     /// The ply reached by passing the turn, where passing again is pointless.
     passed_at: Option<usize>,
 }
@@ -713,6 +716,22 @@ impl Searcher<'_> {
             _ => false,
         };
 
+        // The move here was reduced as a poor one. If it has not made things worse for
+        // the opponent, look deeper after all, and less so if it plainly has.
+        let reduced = std::mem::take(&mut self.reduced[ply]);
+        let mut depth = depth;
+        if selective
+            && reduced >= 2
+            && let Some(now) = self.evals[ply]
+            && let Some(before) = self.evals[ply - 1]
+        {
+            if reduced >= 3 && now <= -before {
+                depth += 1;
+            } else if depth >= 2 && now + before > 170 {
+                depth -= 1;
+            }
+        }
+
         // So far ahead that the opponent is unlikely to catch up in the few
         // plies left.
         if selective && depth <= 9 {
@@ -959,7 +978,9 @@ impl Searcher<'_> {
                     0
                 };
                 let null = -alpha - 1;
+                self.reduced[ply + 1] = reduction;
                 score = -self.negamax(null, -alpha, depth - 1 - reduction, ply + 1, true);
+                self.reduced[ply + 1] = 0;
                 if reduction > 0 && score > alpha && !self.aborted {
                     // Look deeper if it did much better, less if it just did.
                     let next = depth - 1 + u32::from(score > best + 50 && best > -MATE_BOUND)
