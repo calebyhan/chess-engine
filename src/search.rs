@@ -657,6 +657,17 @@ impl Searcher<'_> {
                 Bound::Upper => e.score <= alpha,
             };
             if decided {
+                // The stored move has refuted once more.
+                if e.score >= beta
+                    && !self.limits.full_width
+                    && let Some(m) = e.best
+                    && !is_forcing(m)
+                {
+                    let side = self.game.position().side_to_move();
+                    self.attacked[ply] = self.game.position().attacked_by(side.flip());
+                    let bonus = ((depth * depth) as i32 * reward()).min(reward_limit()) / 2;
+                    self.adjust_history(m, bonus, ply);
+                }
                 return e.score;
             }
         }
