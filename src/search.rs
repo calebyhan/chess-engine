@@ -764,6 +764,8 @@ impl Searcher<'_> {
             && self.passed_at != Some(ply)
             && self.game.position().has_pieces(side)
             && guess >= beta
+            // Pointless if an earlier search says that not even a move is enough.
+            && entry.is_none_or(|e| e.bound != Bound::Upper || e.score >= beta)
         {
             let ahead = (guess - beta).max(0) * null_move_ahead();
             let take = null_move_base() + depth as i32 * null_move_depth() + ahead;
