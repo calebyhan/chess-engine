@@ -270,8 +270,9 @@ pub struct Memory {
     /// before it. Each move is known by its piece and target square.
     replies: Box<[Replies; 2]>,
     /// How far search results have been from the evaluation, by side to move and
-    /// a feature of the position: its pawns, then each side's other pieces.
-    corrections: Box<[[[i16; CORRECTIONS]; 3]; 2]>,
+    /// a feature of the position: its pawns, each side's other pieces, then the
+    /// rooks, queens and kings of both.
+    corrections: Box<[[[i16; CORRECTIONS]; 4]; 2]>,
     /// The same by the last two moves.
     line_corrections: Box<[[i16; PIECE_SQUARES]; PIECE_SQUARES]>,
     /// Recent results of the network. The upper 48 bits are those of the
@@ -291,7 +292,7 @@ impl Memory {
         Memory {
             history: Box::new([[[0; 128]; 128]; 2]),
             replies,
-            corrections: vec![[[0; CORRECTIONS]; 3]; 2]
+            corrections: vec![[[0; CORRECTIONS]; 4]; 2]
                 .into_boxed_slice()
                 .try_into()
                 .expect("two sides"),
@@ -437,8 +438,9 @@ impl Searcher<'_> {
 
     /// Where the position is kept in each table of `corrections`.
     #[inline]
-    fn correction_keys(&self) -> [usize; 3] {
-        const MIX: [u64; 5] = [
+    fn correction_keys(&self) -> [usize; 4] {
+        const MIX: [u64; 6] = [
+            0x2545_f491_4f6c_dd1d,
             0x9e37_79b9_7f4a_7c15,
             0xbf58_476d_1ce4_e5b9,
             0x94d0_49bb_1331_11eb,
@@ -469,6 +471,12 @@ impl Searcher<'_> {
                 .map(|color| pos.pieces(color, PieceType::Pawn).0)),
             pieces(Color::White),
             pieces(Color::Black),
+            mix(
+                &mut [Color::White, Color::Black].into_iter().flat_map(|color| {
+                    [PieceType::Rook, PieceType::Queen, PieceType::King]
+                        .map(|kind| pos.pieces(color, kind).0)
+                }),
+            ),
         ]
     }
 
