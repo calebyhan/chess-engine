@@ -909,6 +909,16 @@ impl Searcher<'_> {
             }
             let next_depth =
                 depth - 1 + more * u32::from(Some(m) == only_move) - 2 * u32::from(Some(m) == less);
+            // Captures that cannot win enough to catch up.
+            if selective
+                && depth <= 6
+                && best > -MATE_BOUND
+                && is_forcing(m)
+                && guess + 200 + 150 * (depth as i32) <= alpha
+                && exchange_below(self.game.position(), m, alpha - guess - 150 * depth as i32)
+            {
+                continue;
+            }
             // Moves that just lose material, by more at higher depth.
             if selective
                 && depth <= 8
