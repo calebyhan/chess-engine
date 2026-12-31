@@ -406,6 +406,15 @@ impl Searcher<'_> {
         if self.limits.full_width {
             return (eval, 0);
         }
+        // The fewer pieces are left, the more likely is a draw.
+        let pos = self.game.position();
+        let count = |kind| {
+            (pos.pieces(Color::White, kind).count() + pos.pieces(Color::Black, kind).count()) as i32
+        };
+        let material = 3 * (count(PieceType::Knight) + count(PieceType::Bishop))
+            + 5 * count(PieceType::Rook)
+            + 9 * count(PieceType::Queen);
+        let eval = eval * (900 + 3 * material) / 1024;
         let side = self.game.position().side_to_move().index();
         let sum: i32 = self
             .correction_keys()
