@@ -158,7 +158,13 @@ pub fn search(
         root_score: 0,
         previous: Vec::new(),
         killers: [[None; 2]; MAX_PLY],
-        memory: table.take_memory().unwrap_or_else(Memory::new),
+        memory: table.take_memory().map_or_else(Memory::new, |mut memory| {
+            // What was learned for earlier moves counts for less now.
+            for h in memory.history.iter_mut().flatten().flatten() {
+                *h = *h * 3 / 4;
+            }
+            memory
+        }),
         played: [None; MAX_PLY + 2],
         attacked: [Bitboard(0); MAX_PLY + 1],
         evals: [None; MAX_PLY],
