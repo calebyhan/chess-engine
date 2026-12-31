@@ -863,6 +863,10 @@ impl Searcher<'_> {
             }
         }
 
+        // Killers two plies on come from other parts of the tree.
+        if excluded.is_none() && ply + 2 < MAX_PLY {
+            self.killers[ply + 2] = [None; 2];
+        }
         let mut moves = self.game.position().legal_moves();
         if moves.is_empty() {
             return self.no_moves_score(ply);
