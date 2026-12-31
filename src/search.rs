@@ -158,7 +158,11 @@ pub fn search(
         root_score: 0,
         previous: Vec::new(),
         killers: [[None; 2]; MAX_PLY],
-        memory: table.take_memory().unwrap_or_else(Memory::new),
+        memory: table.take_memory().map_or_else(Memory::new, |mut memory| {
+            // The plies count from another root now.
+            *memory.near_root = [[0; 4096]; NEAR_ROOT];
+            memory
+        }),
         played: [None; MAX_PLY + 2],
         attacked: [Bitboard(0); MAX_PLY + 1],
         evals: [None; MAX_PLY],
@@ -269,6 +273,9 @@ pub struct Memory {
     /// The same for a quiet move as an answer to the moves one and two plies
     /// before it. Each move is known by its piece and target square.
     replies: Box<[Replies; 2]>,
+    /// How often each quiet move has caused a cutoff near the root of this search, by
+    /// ply, from and to.
+    near_root: Box<[[i16; 4096]; NEAR_ROOT]>,
     /// How far search results have been from the evaluation, by side to move and
     /// a feature of the position: its pawns, then each side's other pieces.
     corrections: Box<[[[i16; CORRECTIONS]; 3]; 2]>,
@@ -280,6 +287,8 @@ pub struct Memory {
 }
 
 const EVALS: usize = 1 << 16;
+/// The plies from the root with a history of their own.
+const NEAR_ROOT: usize = 4;
 
 impl Memory {
     fn new() -> Memory {
@@ -291,6 +300,7 @@ impl Memory {
         Memory {
             history: Box::new([[[0; 128]; 128]; 2]),
             replies,
+            near_root: Box::new([[0; 4096]; NEAR_ROOT]),
             corrections: vec![[[0; CORRECTIONS]; 3]; 2]
                 .into_boxed_slice()
                 .try_into()
@@ -369,6 +379,10 @@ fn best_index(ranks: &[i32], start: usize) -> usize {
         }
     }
     best
+}
+
+fn from_to(m: Move) -> usize {
+    m.from().index() * 64 + m.to().index()
 }
 
 /// Whether a move changes material: a capture or a promotion.
@@ -548,7 +562,12 @@ impl Searcher<'_> {
         } else if self.killers[ply][1] == Some(m) {
             KILLER
         } else {
-            self.quiet_history(m, ply)
+            let near = self
+                .memory
+                .near_root
+                .get(ply)
+                .map_or(0, |t| i32::from(t[from_to(m)]));
+            self.quiet_history(m, ply) + near * 2 / (ply as i32 + 1)
         }
     }
 
@@ -599,6 +618,10 @@ impl Searcher<'_> {
         let (from, to) = self.history_squares(m, ply);
         let h = &mut self.memory.history[side][from][to];
         *h += bonus - *h * bonus.abs() / HISTORY_LIMIT;
+        if let Some(table) = self.memory.near_root.get_mut(ply) {
+            let h = &mut table[from_to(m)];
+            *h += (bonus - i32::from(*h) * bonus.abs() / HISTORY_LIMIT) as i16;
+        }
         let own = self.piece_square(m);
         for (table, played) in self.earlier_moves(ply) {
             let h = &mut self.memory.replies[table][played][own];
