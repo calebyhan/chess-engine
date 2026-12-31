@@ -825,7 +825,8 @@ impl Searcher<'_> {
             if score < target {
                 only_move = Some(m);
                 let far_worse = beta - alpha == 1 && score < target - singular_twice();
-                more = 1 + u32::from(far_worse);
+                let hardly = far_worse && !is_forcing(m) && score < target - 8 * singular_twice();
+                more = 1 + u32::from(far_worse) + u32::from(hardly);
             } else if target >= beta {
                 // Several moves are good enough.
                 return target;
