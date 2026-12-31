@@ -59,12 +59,13 @@ greeting:
 pgn_directory: "data/lichess"
 pgn_file_grouping: "all"
 
-# Challenge another bot after ten minutes without a game. Lichess allows 100 games
-# a day between bots.
+# Challenge another bot after half an hour without a game, then a different one each
+# minute until one accepts. Lichess allows 100 games a day between bots, and refused
+# all challenges for hours after about 175 in a day.
 matchmaking:
   allow_matchmaking: true
   challenge_variant: "standard"
-  challenge_timeout: 10
+  challenge_timeout: 30
   challenge_initial_time:
     - 180
     - 300
@@ -74,3 +75,5 @@ matchmaking:
   opponent_rating_difference: 600
   challenge_mode: "rated"
   challenge_filter: "coarse"
+  # Never again ask those who declined once. Delete the file to ask them again.
+  challenge_decliner_file_name: "data/lichess/declined.txt"
