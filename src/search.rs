@@ -757,6 +757,7 @@ impl Searcher<'_> {
         // Not so with only pawns left, where having to move can lose.
         if selective
             && depth >= 3
+            && refute
             && self.passed_at != Some(ply)
             && self.game.position().has_pieces(side)
             && guess >= beta
