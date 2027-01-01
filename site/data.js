@@ -50,6 +50,7 @@ export const data = [
   ["Rounds three to six", 1670, 1536],
   ["Rounds three to eight", 2333, 1536],
   ["With random moves too", 2494, 1536],
+  ["Many more of those", 3414, 1536],
 ];
 
 // Every tested change: name, type, stage, wins, losses, draws, Elo, error, outcome, commit.
@@ -255,6 +256,13 @@ const rows = [
   ["A history of its own for moves near the start of the search", S, 11, 7815, 7798, 17833, 0.2, 2.1, "rejected"],
   ["Forget part of the history between moves", S, 11, 6964, 6978, 15796, -0.2, 2.1, "rejected"],
   ["Trust a lead at higher depth too", S, 11, 8108, 8087, 18569, 0.2, 2.0, "rejected"],
+  ["Use the clock halfway between the old way and the new", S, 11, 4574, 4622, 11552, -0.8, 2.4, "rejected"],
+  ["Stake less of the clock on one move", S, 11, 8229, 8208, 19569, 0.2, 1.8, "rejected"],
+  // January 1
+  ["Network trained on 3.41 billion positions", N, 12, 11167, 10862, 22503, 2.4, 1.8, "kept", "6a42bf1"],
+  ["The same without the two oldest rounds of data", N, 12, 10853, 10794, 21103, 0.5, 1.9, "rejected"],
+  ["Without the two oldest rounds, with its own settings", N, 12, 15133, 14874, 29993, 1.5, 1.6, "undecided"],
+  ["Automatic tuning for the network of 3.41 billion positions", T, 12, 9814, 9763, 21879, 0.4, 1.8, "rejected"],
 ];
 
 export const experiments = rows.map(([name, type, stage, wins, losses, draws, elo, error, outcome, commit]) => ({
@@ -271,6 +279,7 @@ export const stages = {
   9: "Fixes and second chances, December 30",
   10: "A night of new ideas, December 31",
   11: "The last ideas of the year, December 31",
+  12: "A network from more games, January 1",
 };
 
 // A game between two versions of the engine on December 22. The newer one has Black.
