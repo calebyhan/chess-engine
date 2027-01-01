@@ -361,7 +361,7 @@ The matches are in `CHANGELOG.md`.
 ## attacks-768 and attacks-1024 (2027-01-01)
 
 `attacks-768` is in the engine. Both tell which piece attacks or defends which, as `pairs-1024` of December did, but
-without pairs that say the same twice, and on twice the data.
+without pairs that say the same twice, and on more data.
 
 - SHA-256 after `arrange` with part 0 of task 50 of run `14336014`:
   - `attacks-768`: `dc1d4d5f808a56eefa2a7c3a45c05b928fea6e9fe8b10aff71f8b0d7b8ae8131`,

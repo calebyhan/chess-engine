@@ -103,6 +103,30 @@ per move: 15,000, 1,658 / 1,055 / 12,287, +14.0 ± 2.2, all games played without
 lost on time. The engine now lets its clock run lower: at 5 s plus 50 ms it fell below 0.15 s in 17% of the
 games, before in 3%. At 20 s plus 200 ms it never did.
 
+### A network that sees attacks (2027-01-01)
+
+The network now also sees which piece attacks or defends which, as most of the strongest engines' networks do. In December
+that made it better and the engine as much slower. Three things are different now:
+
+- **Fewer pairs:** a bishop that attacks a queen is attacked by it too, so one of the two says enough. That leaves
+  53,564 pairs of 66,640.
+- **Faster:** changed pairs are found with vector instructions, their weights are asked for early, and a king that
+  changes how its side sees the board costs one fresh start instead of several. Together that is 10% to 13% more
+  positions a second.
+- **More data** than in December, that of `full-x`, see `networks/README.md`.
+
+Bounds [0, 5] on the normalised scale, unbalanced openings, each against `de4e157`. The matches ended early, which tends to
+overstate a gain.
+
+| Hidden values | Time per side | Games, wins / losses / draws, Elo | Commit |
+|---|---|---|---|
+| 768 | 5 s plus 50 ms | 2,770, 845 / 587 / 1,338, +32.5 ± 7.2, LLR 6.14, accepted | `80470ce`, bench `377883` |
+| 768 | 15 s plus 100 ms | 2,092, 635 / 450 / 1,007, +30.8 ± 8.0, LLR 4.56, accepted | |
+| 1,024 | 5 s plus 50 ms | 1,696, 509 / 362 / 825, +30.2 ± 9.6, LLR 3.35, accepted | |
+
+In these games the network with 768 searches 90% as many positions a second as the one before it, the one with 1,024 83%.
+The network file is 46 MB. That is too much for the web app, which stays at `de4e157`.
+
 ### The table in quiescence (2027-01-01)
 
 A first try in December lost to a much weaker version of the engine. Bounds [0, 5] on the normalised scale, up to 60,000
