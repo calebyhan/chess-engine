@@ -42,6 +42,7 @@ pub fn bench(depth: u32) -> (u64, Duration) {
 pub fn run(depth: u32) -> (u64, Duration) {
     let mut table = Table::new(DEFAULT_MEGABYTES);
     let start = Instant::now();
+    let t = unsafe { std::arch::x86_64::_rdtsc() };
     let stop = AtomicBool::new(false);
     let limits = Limits {
         depth: Some(depth),
@@ -55,5 +56,7 @@ pub fn run(depth: u32) -> (u64, Duration) {
             search(game, limits, &table, Instant::now(), &stop, &mut |_| {}).nodes
         })
         .sum();
+    #[allow(static_mut_refs)]
+    unsafe { eprintln!("{:?} find upd score steps pairs evals; total {} nodes {nodes}", crate::network::T, std::arch::x86_64::_rdtsc() - t); }
     (nodes, start.elapsed())
 }

@@ -20,7 +20,11 @@ use crate::pairs::{self, PAIRS, Pair};
 use crate::position::Position;
 use crate::types::{Color, Move, PieceType, Square};
 
+<<<<<<< ours
 const HIDDEN: usize = 768;
+=======
+const HIDDEN: usize = 1024;
+>>>>>>> theirs
 /// Inputs for a board, and sets of weights for them.
 const INPUTS: usize = 768;
 const KING_AREAS: usize = 4;
@@ -662,6 +666,10 @@ pub struct Evaluator {
     changes: Changes,
 }
 
+pub static mut T: [u64; 6] = [0; 6];
+#[inline(always)]
+fn tsc() -> u64 { unsafe { std::arch::x86_64::_rdtsc() } }
+
 impl Evaluator {
     /// Has room for `capacity` moves in a row.
     pub fn new(pos: &Position, capacity: usize) -> Evaluator {
@@ -733,7 +741,10 @@ impl Evaluator {
             };
             let before = &self.steps[i].before;
             let touched = pairs::touched(before, after);
+            let t0 = tsc();
             self.changes.find(before, after, touched, flips(views));
+            let t1 = tsc();
+            unsafe { T[0] += t1 - t0; T[3] += 1; T[4] += (self.changes.pairs.on.len() + self.changes.pairs.off.len()) as u64; }
             let (done, rest) = self.steps.split_at_mut(i);
             for side in 0..2 {
                 if i > from[side] {
@@ -742,6 +753,7 @@ impl Evaluator {
                     rest[0].ready[side] = true;
                 }
             }
+            unsafe { T[1] += tsc() - t1; }
         }
     }
 
@@ -782,7 +794,9 @@ impl Evaluator {
         }
         self.bring_up_to_date(pos);
         let step = &mut self.steps[self.last];
+        let t0 = tsc();
         let score = step.acc.score(pos);
+        unsafe { T[2] += tsc() - t0; T[5] += 1; }
         step.scores[side] = Some(score);
         score
     }
