@@ -25,10 +25,10 @@ for (const e of experiments) {
   const result = new RegExp(`${signed(e.elo).replace("+", "\\+")}(\\.0)? ± ${e.error}(\\.0)?(?!\\d|\\.\\d)`);
   if (!result.test(text)) problems.push(`${e.name}: not ${signed(e.elo)} ± ${e.error}`);
 }
-for (const [name, rating, w, d, l, implied] of opponents) {
+for (const [name, rating, w, d, l, implied, before] of opponents) {
   if (!log.includes(`| ${name} | ${rating} | ${w} / ${l} / ${d} |`)) problems.push(`${name}: match differs`);
   if (w + d + l !== 400) problems.push(`${name}: not 400 games`);
-  if (!new RegExp(`${name}.*\\| ${implied} \\|`).test(log)) problems.push(`${name}: not ${implied}`);
+  if (!new RegExp(`${name}.*\\| ${implied} \\| ${before} \\|`).test(log)) problems.push(`${name}: not ${implied} and ${before}`);
 }
 for (const r of ratings) if (!log.includes(`about ${r.rating}`)) problems.push(`Rating ${r.rating} is not in the changelog`);
 

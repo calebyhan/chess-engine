@@ -5,7 +5,7 @@ const $ = (selector) => document.querySelector(selector);
 
 // Rating chart
 const chart = $("#rating svg"), note = $("#rating-note");
-const day = 86400000, start = Date.parse("2026-12-21T20:14-05:00"), end = Date.parse("2026-12-29T00:00-05:00");
+const day = 86400000, start = Date.parse("2026-12-21T20:14-05:00"), end = Date.parse("2027-01-01T00:00-05:00");
 const when = (time) => new Date(time).toLocaleDateString("en-US", { month: "long", day: "numeric", timeZone: "America/New_York" });
 
 function show(r, group) {
@@ -22,12 +22,12 @@ function drawRatings() {
   const parts = [];
   for (const r of [2400, 2800, 3200, 3600])
     parts.push(element("line", { class: "grid", x1: left, x2: width - right, y1: y(r), y2: y(r) }), element("text", { x: 0, y: y(r) + 4 }, String(r)));
-  for (let d = Date.parse("2026-12-22T00:00-05:00"), i = 22; i <= 28; i++, d += day)
+  for (let d = Date.parse("2026-12-22T00:00-05:00"), i = 22; i <= 31; i++, d += day)
     if (!narrow || i % 2 === 0) parts.push(element("text", { x: x(d + day / 2), y: height - 4, "text-anchor": "middle" }, `Dec ${i}`));
   const points = ratings.map((r) => [x(Date.parse(r.time)), y(r.rating)]);
   parts.push(element("path", { class: "line", d: "M" + points.map((p) => p.join(" ")).join("L") }));
   // Where each label goes: aside, down, anchor. The others would run into each other.
-  const labels = { 0: [12, 5, "start"], 1: [12, 5, "start"], 2: [-12, -6, "end"], 7: [0, -20, narrow ? "end" : "middle"] };
+  const labels = { 0: [12, 5, "start"], 1: [12, 5, "start"], 2: [-12, -6, "end"], 7: [0, 30, "middle"], 8: [narrow ? 8 : 0, -20, narrow ? "end" : "middle"] };
   ratings.forEach((r, i) => {
     const [px, py] = points[i];
     const group = element("g", { tabindex: 0, role: "img", "aria-label": `${r.label}, ${when(r.time)}: about ${r.rating}, give or take ${r.error}` },
@@ -58,8 +58,8 @@ for (const match of document.querySelectorAll("[data-match]")) {
 
 const line = (...cells) => element("div", {}, ...cells);
 const cell = (text, name = "") => element("span", { class: name }, text);
-for (const [name, rating, w, d, l, implied] of opponents)
-  $("#opponents").append(line(cell(name), cell(String(rating)), bar(w, d, l), element("span", { class: "end" }, element("small", {}, "implies "), String(implied))));
+for (const [name, rating, w, d, l, implied, before] of opponents)
+  $("#opponents").append(line(cell(name), cell(String(rating)), bar(w, d, l), element("span", { class: "end" }, element("small", {}, "implies "), String(implied)), element("span", { class: "before" }, String(before))));
 for (const [range, w, d, l] of lichess)
   $("#lichess").append(line(cell(range), bar(w, d, l), cell(`${w} / ${d} / ${l}`, "end")));
 const most = Math.max(...data.map((d) => d[1]));

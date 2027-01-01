@@ -90,9 +90,10 @@ figcaption.first { margin: 0 0 0.9rem; color: var(--ink); font-weight: 550; font
 .match p span { color: var(--quiet); white-space: nowrap; font-variant-numeric: tabular-nums; }
 
 .lines { display: grid; gap: 0.5rem; font-size: 0.93rem; font-variant-numeric: tabular-nums; }
-.lines > div { display: grid; grid-template-columns: 9.5rem 3rem minmax(0, 1fr) 7.5rem; gap: 1rem; align-items: center; }
+.lines > div { display: grid; grid-template-columns: 9.5rem 3rem minmax(0, 1fr) 6.5rem 5rem; gap: 1rem; align-items: center; }
 .lines .head { color: var(--quiet); font-size: 0.87rem; }
-.lines .end { text-align: right; }
+.lines .end, .lines .before { text-align: right; }
+.lines .before { color: var(--quiet); }
 .lines.two > div { grid-template-columns: 6.2rem minmax(0, 1fr) 6.2rem; }
 .amounts > div { grid-template-columns: 11rem minmax(0, 1fr); }
 .amounts .amount { display: flex; align-items: center; gap: 0.6rem; white-space: nowrap; }
@@ -151,7 +152,7 @@ th, td { padding: 0.55rem 1.2rem 0.55rem 0; border-bottom: 1px solid var(--rule)
   .lead { font-size: 1.13rem; }
   .lines:not(.two, .amounts) > div { grid-template-columns: minmax(0, 1fr) auto auto; gap: 0.2rem 0.8rem; }
   .lines:not(.two, .amounts) .bar { grid-column: 1 / -1; order: 1; margin-bottom: 0.5rem; }
-  .lines:not(.two, .amounts) .head { display: none; }
+  .lines:not(.two, .amounts) .head, .lines .before { display: none; }
   .lines.two > div { grid-template-columns: 5.4rem minmax(0, 1fr) 5.2rem; gap: 0.6rem; }
   .lines.amounts > div { grid-template-columns: 9rem minmax(0, 1fr); gap: 0.6rem; }
   .filters { display: grid; grid-template-columns: 1fr 1fr; gap: 0.8rem 1rem; }

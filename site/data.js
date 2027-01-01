@@ -11,20 +11,22 @@ export const ratings = [
   { time: "2026-12-25T11:04-05:00", rating: 3580, error: 100, label: "Stronger search", note: "Better search and tuned settings. Measured against 2 engines." },
   { time: "2026-12-25T18:14-05:00", rating: 3605, error: 50, label: "Four rounds of data", note: "1.67 billion positions. Measured against 4 engines." },
   { time: "2026-12-28T19:27-05:00", rating: 3608, error: 7, label: "End of the week", note: "Measured against 10 engines, close to CCRL's own conditions. The error covers the spread between opponents only." },
+  { time: "2026-12-31T19:03-05:00", rating: 3633, error: 7, label: "After two more nights", note: "Measured against the same 10 engines in the same way." },
 ];
 
-// The engine of December 28 against ten engines that CCRL rates: name, rating, wins, draws, losses, rating it implies.
+// The engine of December 31 against ten engines that CCRL rates: name, rating, wins, draws, losses,
+// the rating it implies, and the one it implied on December 28.
 export const opponents = [
-  ["Halogen 16.0.0", 3723, 3, 265, 132, 3607],
-  ["Renegade 1.3.0", 3695, 5, 289, 106, 3605],
-  ["Avalanche 5.0.0", 3663, 14, 308, 78, 3607],
-  ["StockDory 0.4", 3614, 41, 333, 26, 3627],
-  ["Black Marlin 9.0", 3590, 47, 319, 34, 3601],
-  ["akimbo 1.0.0", 3569, 68, 309, 23, 3608],
-  ["pawn 4.0", 3555, 81, 304, 15, 3613],
-  ["Patricia 5.0", 3541, 114, 246, 40, 3606],
-  ["Sirius 9.0", 3528, 101, 270, 29, 3591],
-  ["Carp 3.0.1", 3525, 118, 266, 16, 3616],
+  ["Halogen 16.0.0", 3723, 2, 288, 110, 3627, 3607],
+  ["Renegade 1.3.0", 3695, 2, 296, 102, 3606, 3605],
+  ["Avalanche 5.0.0", 3663, 16, 331, 53, 3631, 3607],
+  ["StockDory 0.4", 3614, 55, 313, 32, 3634, 3627],
+  ["Black Marlin 9.0", 3590, 70, 311, 19, 3635, 3601],
+  ["akimbo 1.0.0", 3569, 86, 305, 9, 3637, 3608],
+  ["pawn 4.0", 3555, 95, 289, 16, 3625, 3613],
+  ["Patricia 5.0", 3541, 152, 217, 31, 3649, 3606],
+  ["Sirius 9.0", 3528, 142, 240, 18, 3639, 3591],
+  ["Carp 3.0.1", 3525, 135, 261, 4, 3643, 3616],
 ];
 
 // 192 rated games on Lichess, by the rating of the opponent: wins, draws, losses.
@@ -238,6 +240,21 @@ const rows = [
   ["Retrain it on games with random moves", N, 10, 748, 860, 1798, -11.4, 6.4, "rejected"],
   ["Network trained on games with random moves too, first match", N, 10, 2255, 2098, 4393, 6.2, 4.1, "replaced"],
   ["That network, with the settings of the old one", N, 10, 7952, 7756, 15198, 2.2, 2.2, "undecided"],
+  // The rest of December 31
+  ["Shrink the evaluation as pieces come off", S, 11, 4410, 4193, 9791, 4.1, 2.7, "kept", "ad1f521"],
+  ["Judge losing moves by their reduced depth", S, 11, 14515, 14279, 31206, 1.4, 1.5, "undecided"],
+  ["Reduce more where no refutation is known", S, 11, 3333, 3362, 7305, -0.7, 3.2, "undecided"],
+  ["Look for moves without alternative at lower depth", S, 11, 2950, 2986, 6814, -1.0, 3.3, "undecided"],
+  ["Ask for a larger lead where the evaluation is often wrong", S, 11, 2190, 2278, 4890, -3.3, 3.8, "rejected"],
+  ["Reduce less for the first move of the search", S, 11, 6001, 6022, 13087, -0.3, 2.4, "rejected"],
+  ["Reduce less for moves that worked in sibling positions", S, 11, 6704, 6713, 14835, -0.1, 2.2, "rejected"],
+  ["Trust a lead only where no quiet move is known", S, 11, 3174, 3244, 7176, -1.8, 3.2, "rejected"],
+  ["Try more late moves where things get better, fewer where not", S, 11, 4502, 4548, 9742, -0.9, 2.7, "rejected"],
+  ["Reward quiet moves that are best without refuting", S, 11, 10347, 10287, 23568, 0.5, 1.8, "rejected"],
+  ["Forget moves that worked in other parts of the tree", S, 11, 14227, 13989, 31784, 1.4, 1.5, "undecided"],
+  ["A history of its own for moves near the start of the search", S, 11, 7815, 7798, 17833, 0.2, 2.1, "rejected"],
+  ["Forget part of the history between moves", S, 11, 6964, 6978, 15796, -0.2, 2.1, "rejected"],
+  ["Trust a lead at higher depth too", S, 11, 8108, 8087, 18569, 0.2, 2.0, "rejected"],
 ];
 
 export const experiments = rows.map(([name, type, stage, wins, losses, draws, elo, error, outcome, commit]) => ({
@@ -253,6 +270,7 @@ export const stages = {
   8: "Stronger search and larger networks, December 24 to 28",
   9: "Fixes and second chances, December 30",
   10: "A night of new ideas, December 31",
+  11: "The last ideas of the year, December 31",
 };
 
 // A game between two versions of the engine on December 22. The newer one has Black.
