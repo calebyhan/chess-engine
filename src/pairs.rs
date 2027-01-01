@@ -118,8 +118,47 @@ const NUMBERS: Numbers = {
     n
 };
 
-static REACH_TABLE: [[[u64; 64]; KINDS]; 2] = REACH;
-static TABLE: Numbers = NUMBERS;
+/// An attacker on a square: what it attacks on an empty board, and the number of
+/// its first pair within a block.
+#[derive(Clone, Copy)]
+#[repr(align(16))]
+struct Attacker {
+    reach: u64,
+    place: i32,
+    /// For two pieces of one kind and side.
+    half: i32,
+}
+
+/// The same numbers, by kind plus 8 for an enemy.
+static ATTACKERS: [[Attacker; 64]; 16] = {
+    let mut table = [[Attacker {
+        reach: 0,
+        place: 0,
+        half: 0,
+    }; 64]; 16];
+    let mut i = 0;
+    while i < 2 * KINDS * 64 {
+        let (enemy, kind, sq) = (i / (KINDS * 64), i / 64 % KINDS, i % 64);
+        table[8 * enemy + kind][sq] = Attacker {
+            reach: REACH[enemy][kind][sq],
+            place: NUMBERS.place[enemy][kind][sq] as i32,
+            half: NUMBERS.half[kind][sq] as i32,
+        };
+        i += 1;
+    }
+    table
+};
+static BLOCKS: [[u32; 16]; 16] = {
+    let mut table = [[0; 16]; 16];
+    let mut i = 0;
+    while i < 4 * KINDS * KINDS {
+        let (enemy, kind) = (i / (2 * KINDS * KINDS), i / (2 * KINDS) % KINDS);
+        let (other, victim) = (i / KINDS % 2, i % KINDS);
+        table[8 * enemy + kind][8 * other + victim] = NUMBERS.block[enemy][kind][other][victim];
+        i += 1;
+    }
+    table
+};
 
 pub const PAIRS: usize = NUMBERS.count;
 
@@ -142,19 +181,21 @@ fn number(attacker: Piece, victim: Piece, flips: [usize; 2]) -> Pair {
     let mutual = mutual(attacker, victim);
     [0, 1].map(|side| {
         let see = |(color, kind, sq): Piece| {
-            (color.index() ^ side, kind.index(), sq.index() ^ flips[side])
+            let code = kind.index() + 8 * (color.index() ^ side);
+            (code & 15, (sq.index() ^ flips[side]) & 63)
         };
         let (mut a, mut b) = (see(attacker), see(victim));
-        if mutual && (b.0, b.2) < (a.0, a.2) {
+        if mutual && b < a {
             (a, b) = (b, a);
         }
-        let before = (REACH_TABLE[a.0][a.1][a.2] & ((1 << b.2) - 1)).count_ones() as i32;
+        let from = &ATTACKERS[a.0][a.1];
+        let before = (from.reach & ((1 << b.1) - 1)).count_ones();
         let place = if mutual && a.0 == b.0 {
-            i32::from(TABLE.half[a.1][a.2])
+            from.half
         } else {
-            i32::from(TABLE.place[a.0][a.1][a.2])
+            from.place
         };
-        TABLE.block[a.0][a.1][b.0][b.1] + (place + before) as u32
+        BLOCKS[a.0][b.0] + place as u32 + before
     })
 }
 
@@ -180,11 +221,8 @@ fn attacks_of(color: Color, kind: PieceType, sq: Square, occupied: Bitboard) -> 
 /// The kind and owner of the piece on `sq`, which must not be empty.
 #[inline(always)]
 pub fn piece(pos: &Position, sq: Square) -> Piece {
-    let color = if pos.color(Color::White).contains(sq) {
-        Color::White
-    } else {
-        Color::Black
-    };
+    let black = pos.color(Color::Black).0 >> sq.index() & 1;
+    let color = [Color::White, Color::Black][black as usize];
     let kind = pos.piece_on(sq).expect("a piece on an occupied square");
     (color, kind, sq)
 }
@@ -203,9 +241,10 @@ fn victims(pos: &Position, (color, kind, sq): Piece) -> Bitboard {
 pub fn touched(before: &Position, after: &Position) -> Bitboard {
     let mut squares = Bitboard::EMPTY;
     for color in [Color::White, Color::Black] {
-        for kind in PieceType::ALL {
-            squares |= before.pieces(color, kind) ^ after.pieces(color, kind);
-        }
+        squares |= before.color(color) ^ after.color(color);
+    }
+    for kind in PieceType::ALL {
+        squares |= before.kind(kind) ^ after.kind(kind);
     }
     squares
 }
@@ -368,8 +407,7 @@ impl Around {
             // At most one, on the other side of the square.
             for to in across & !self.kings {
                 let (attacker, victim) = (board.piece(sq), board.piece(to));
-                if used(attacker, victim)
-                    && (!mutual(attacker, victim) || sq.index() < to.index())
+                if used(attacker, victim) && (!mutual(attacker, victim) || sq.index() < to.index())
                 {
                     list.push(number(attacker, victim, flips));
                 }
@@ -383,8 +421,7 @@ fn push(list: &mut Vec<Pair>, pos: &Position, attacker: Piece, to: Bitboard, fli
     for to in to {
         let victim = piece(pos, to);
         // The other way round it comes up too.
-        if used(attacker, victim)
-            && (!mutual(attacker, victim) || attacker.2.index() < to.index())
+        if used(attacker, victim) && (!mutual(attacker, victim) || attacker.2.index() < to.index())
         {
             list.push(number(attacker, victim, flips));
         }
