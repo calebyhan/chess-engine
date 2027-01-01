@@ -142,6 +142,10 @@ impl Table {
         {
             return;
         }
+        // Captures alone say less than any search.
+        if old & USED != 0 && current && entry.depth == 0 && old_depth > 0 {
+            return;
+        }
         // Without a new best move, the old one is still the best guess.
         let best = match entry.best {
             Some(m) => m.to_bits(),

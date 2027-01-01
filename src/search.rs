@@ -1104,10 +1104,40 @@ impl Searcher<'_> {
             return self.evaluate(ply);
         }
 
+        // Anything the table knows here was searched at least as deep.
+        let hash = self.game.position().hash();
+        let entry = if self.limits.full_width {
+            None
+        } else {
+            self.table.get(hash, ply)
+        };
+        if let Some(e) = entry
+            && beta - alpha == 1
+            && self.game.position().halfmove_clock() < 90
+            && match e.bound {
+                Bound::Exact => true,
+                Bound::Lower => e.score >= beta,
+                Bound::Upper => e.score <= alpha,
+            }
+        {
+            return e.score;
+        }
+
         let mut best = -INFINITY;
         if !in_check {
             // The side to move can usually do at least as well by not capturing.
             best = self.evaluate(ply);
+            // What the table knows is a better guess.
+            if let Some(e) = entry
+                && e.score.abs() < MATE_BOUND
+                && match e.bound {
+                    Bound::Exact => true,
+                    Bound::Lower => e.score > best,
+                    Bound::Upper => e.score < best,
+                }
+            {
+                best = e.score;
+            }
             if best >= beta {
                 return best;
             }
@@ -1115,6 +1145,7 @@ impl Searcher<'_> {
             moves = self.game.position().forcing_moves();
         }
         let stand = best;
+        let mut best_move = None;
         // Forcing moves go to the front. Only in check are there others.
         let mut forcing = 0;
         for i in 0..moves.len() {
@@ -1124,6 +1155,11 @@ impl Searcher<'_> {
             }
         }
         moves[..forcing].sort_unstable_by_key(|&m| Reverse(self.capture_rank(m)));
+        if let Some(known) = entry.and_then(|e| e.best)
+            && let Some(at) = moves.iter().position(|&m| m == known)
+        {
+            moves[..=at].rotate_right(1);
+        }
         for &m in moves.iter() {
             // A capture that wins nothing does not catch up from far behind.
             if !in_check && !self.limits.full_width && beta.abs() < MATE_BOUND {
@@ -1148,12 +1184,26 @@ impl Searcher<'_> {
                 best = score;
                 if score > alpha {
                     alpha = score;
+                    best_move = Some(m);
                     self.record_line(m, ply);
                     if score >= beta {
                         break;
                     }
                 }
             }
+        }
+        if !self.limits.full_width {
+            let entry = Entry {
+                best: best_move,
+                score: best,
+                depth: 0,
+                bound: if best >= beta {
+                    Bound::Lower
+                } else {
+                    Bound::Upper
+                },
+            };
+            self.table.put(hash, ply, entry);
         }
         best
     }
