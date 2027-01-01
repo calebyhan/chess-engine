@@ -20,11 +20,7 @@ use crate::pairs::{self, PAIRS, Pair};
 use crate::position::Position;
 use crate::types::{Color, Move, PieceType, Square};
 
-<<<<<<< ours
 const HIDDEN: usize = 768;
-=======
-const HIDDEN: usize = 1024;
->>>>>>> theirs
 /// Inputs for a board, and sets of weights for them.
 const INPUTS: usize = 768;
 const KING_AREAS: usize = 4;
