@@ -1104,6 +1104,25 @@ impl Searcher<'_> {
             return self.evaluate(ply);
         }
 
+        // Anything the table knows here was searched at least as deep.
+        let hash = self.game.position().hash();
+        let entry = if self.limits.full_width {
+            None
+        } else {
+            self.table.get(hash, ply)
+        };
+        if let Some(e) = entry
+            && beta - alpha == 1
+            && self.game.position().halfmove_clock() < 90
+            && match e.bound {
+                Bound::Exact => true,
+                Bound::Lower => e.score >= beta,
+                Bound::Upper => e.score <= alpha,
+            }
+        {
+            return e.score;
+        }
+
         let mut best = -INFINITY;
         if !in_check {
             // The side to move can usually do at least as well by not capturing.
@@ -1124,6 +1143,11 @@ impl Searcher<'_> {
             }
         }
         moves[..forcing].sort_unstable_by_key(|&m| Reverse(self.capture_rank(m)));
+        if let Some(known) = entry.and_then(|e| e.best)
+            && let Some(at) = moves.iter().position(|&m| m == known)
+        {
+            moves[..=at].rotate_right(1);
+        }
         for &m in moves.iter() {
             // A capture that wins nothing does not catch up from far behind.
             if !in_check && !self.limits.full_width && beta.abs() < MATE_BOUND {
