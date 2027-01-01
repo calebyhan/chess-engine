@@ -297,7 +297,7 @@ New data, made by the tip of the branch `finetune` and by `61aa41b` with the cha
 | `15015046` | 20,000 nodes per move instead of 5,000 | 76,708,371 | 661,703 |
 | `15050344` | 5,000 nodes per move, 4% of the moves random (`STRAY=4` on the branch `wander`) | 166,093,372 | 2,166,630 |
 
-`full-w`, in the engine since `d76c560`:
+`full-w`, in the engine from `d76c560` until `6a42bf1`:
 
 - SHA-256: `66b4c4846f232db301cffcaba7e184b9ead41f50def44d4bcd1de670f9db7fd6`,
   `bd3556d6030d0b86eb67e78737cbc166368804abd0885318a48ecdc1292e25c3` as trained
@@ -332,3 +332,28 @@ Error on part 0 of the held-out tasks (50, 32, 32, 30 and 30):
 
 `ft-deep`, `ft-mix`, `ft-mix-r1` and `ft-mixhot` fail the test that a queen up scores more than 800.
 The matches are in `CHANGELOG.md`.
+
+## full-x and full-n (2027-01-01)
+
+`full-x` is in the engine since `6a42bf1`. `full-n` is not.
+
+- SHA-256 after `arrange` with part 0 of task 50 of run `14336014`:
+  - `full-x`: `0c364f9c1d16fbee16ee0ade3ba8d307acdc4abf9168f4e348924d7ee5a8e24d`,
+    `bc62837bd3bc4eac8afe41c2ccd6f9e0aec0a98aad6666dc4e8c0ef252989cc6` as trained
+  - `full-n`: `c19a58c8a6c1581d044f09584fba16eff3fb63c3269faeec310eac2590239162`,
+    `04557618cbf55ccb3bb76e63d6d74fce1980a4ce802399d04647b3dde4435b97` as trained
+- New data: run `15138108`, 935,970,055 positions from 12,943,033 games by the branch `wander-again`
+  (`b85f0c0`), 5,000 nodes per move, 4% of the moves random, 80 tasks of 4 hours. Task 80 was held out
+- `full-x`: 3,414,164,294 positions, those of `full-w` and tasks 1 to 79 of the new run
+- `full-n`: 2,257,681,031 positions, the same without runs `14336014` and `14373707`
+- Shape and training: those of `full-w`, 2 hours 8 minutes each on an L40S
+- Error on part 0 of the held-out tasks:
+
+| Run | `full-w` | `full-x` | `full-n` |
+|---|---|---|---|
+| `14336014` | 0.009278 | 0.009698 | 0.010904 |
+| `14399703` | 0.007997 | 0.007934 | 0.008110 |
+| `14462366` | 0.007994 | 0.007871 | 0.007901 |
+| `15015046` | 0.007954 | 0.007657 | 0.007236 |
+| `15050344` | 0.006192 | 0.005799 | 0.005497 |
+| `15138108` | 0.006616 | 0.006233 | 0.005851 |

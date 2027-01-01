@@ -103,6 +103,17 @@ per move: 15,000, 1,658 / 1,055 / 12,287, +14.0 ± 2.2, all games played without
 lost on time. The engine now lets its clock run lower: at 5 s plus 50 ms it fell below 0.15 s in 17% of the
 games, before in 3%. At 20 s plus 200 ms it never did.
 
+### A network from far more games with random moves (2027-01-01)
+
+Two networks trained from nothing, see `networks/README.md`, against `df7fe8b`. Bounds [0, 5] on the normalised
+scale, up to 60,000 games, 5 s plus 50 ms per move, unbalanced openings.
+
+| Network | Games, wins / losses / draws, Elo | Commit |
+|---|---|---|
+| `full-x`, the data of the network before it and 920 million new positions | 44,532, 11,167 / 10,862 / 22,503, +2.4 ± 1.8, LLR 3.15, accepted | `6a42bf1`, bench `434971` |
+| `full-n`, the same without the two oldest runs | 42,750, 10,853 / 10,794 / 21,103, +0.5 ± 1.9, LLR -2.95, rejected | |
+| `full-n` with 39 settings tuned for it over 197,130 pairs of games | 60,000, 15,133 / 14,874 / 29,993, +1.5 ± 1.6, LLR 0.41, undecided | |
+
 ### A night of new ideas (2026-12-31)
 
 Bounds [0, 5] on the normalised scale, up to 60,000 games, 5 s plus 50 ms per move, each against the
