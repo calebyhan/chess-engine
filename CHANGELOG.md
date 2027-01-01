@@ -156,6 +156,8 @@ per move, with the usual openings: 15,000 games, 1,836 / 1,304 / 11,860, **+12.3
 | A history of its own for moves near the root, against `d1cea98` | 33,446, 7,815 / 7,798 / 17,833, +0.2 ± 2.1, LLR -3.02, rejected |
 | Forget part of the history between moves, against `d1cea98` | 29,738, 6,964 / 6,978 / 15,796, -0.2 ± 2.1, LLR -3.46, rejected |
 | Trust a lead at higher depth too, against `d1cea98` | 34,764, 8,108 / 8,087 / 18,569, +0.2 ± 2.0, LLR -3.04, rejected |
+| A use of time between the old and the new, against `df7fe8b` at 15 s plus 100 ms | 20,748, 4,574 / 4,622 / 11,552, -0.8 ± 2.4, LLR -3.52, rejected |
+| Stake less of the clock on one move, against `df7fe8b` at 15 s plus 100 ms | 36,006, 8,229 / 8,208 / 19,569, +0.2 ± 1.8, LLR -3.14, rejected |
 
 | Networks, see `networks/README.md` | Games, wins / losses / draws, Elo |
 |---|---|
