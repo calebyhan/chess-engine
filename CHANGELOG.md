@@ -103,6 +103,16 @@ per move: 15,000, 1,658 / 1,055 / 12,287, +14.0 ± 2.2, all games played without
 lost on time. The engine now lets its clock run lower: at 5 s plus 50 ms it fell below 0.15 s in 17% of the
 games, before in 3%. At 20 s plus 200 ms it never did.
 
+### The table in quiescence (2027-01-01)
+
+A first try in December lost to a much weaker version of the engine. Bounds [0, 5] on the normalised scale, up to 60,000
+games, 5 s plus 50 ms per move, unbalanced openings, each against `922a856`.
+
+| Change | Games, wins / losses / draws, Elo | Commit |
+|---|---|---|
+| Look positions up in the table in quiescence, and keep its results there unless something deeper is | 25,702, 6,013 / 5,800 / 13,889, +2.9 ± 2.3, LLR 3.07, accepted | `3e5d71b`, bench `442397` |
+| Only look them up (`table-quiet`) | 36,050, 8,534 / 8,505 / 19,011, +0.3 ± 1.9, LLR -2.96, rejected | |
+
 ### A network from far more games with random moves (2027-01-01)
 
 Two networks trained from nothing, see `networks/README.md`, against `df7fe8b`. Bounds [0, 5] on the normalised
