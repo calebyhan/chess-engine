@@ -3,7 +3,7 @@
 A UCI chess engine in Rust with its own search and its own neural network, trained only on games it
 played against itself. The engine itself uses no outside crates.
 
-**Strength:** about 3608 on the CCRL Blitz scale, from 4,000 games against ten engines that CCRL rates.
+**Strength:** about 3633 on the CCRL Blitz scale, from 4,000 games against ten engines that CCRL rates.
 This is our own estimate, not an official CCRL rating. [CHANGELOG.md](CHANGELOG.md) has the conditions and all results.
 
 [Play it in your browser](https://chess-engine.calebhantech.workers.dev), or on Lichess as [calebhan_bot](https://lichess.org/@/calebhan_bot).
