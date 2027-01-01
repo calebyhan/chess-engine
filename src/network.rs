@@ -17,7 +17,7 @@
 
 use crate::bitboard::Bitboard;
 use crate::pairs::{self, PAIRS, Pair};
-use crate::position::Position;
+use crate::position::{Board, Position};
 use crate::types::{Color, Move, PieceType, Square};
 
 const HIDDEN: usize = 768;
@@ -74,26 +74,26 @@ static NETWORK: Network = unsafe { std::mem::transmute(*include_bytes!("../netwo
 #[repr(align(64))]
 struct Accumulator([Hidden; 2]);
 
-/// The last hidden layer worked out for a side and a view, and the position it is
+/// The last hidden layer worked out for a side and a view, and the board it is
 /// for. The next position seen that way tends to have most of the same pieces.
 #[derive(Clone)]
 struct Latest {
     values: Hidden,
-    position: Option<Position>,
+    board: Option<Board>,
 }
 
 /// One input, numbered for White and for Black.
 type Input = [u16; 2];
 
 #[inline(always)]
-fn input(color: Color, kind: PieceType, sq: Square) -> Input {
-    let base = 64 * kind.index() + sq.index();
-    let own = base as u16;
-    let other = (base + INPUTS / 2) as u16;
+fn input(code: u8, sq: Square) -> Input {
+    let base = 64 * u16::from(code & 7) + sq.index() as u16;
+    let other = base + INPUTS as u16 / 2;
     // Black sees the board upside down.
-    match color {
-        Color::White => [own, other ^ 56],
-        Color::Black => [other, own ^ 56],
+    if code & 8 == 0 {
+        [base, other ^ 56]
+    } else {
+        [other, base ^ 56]
     }
 }
 
@@ -149,28 +149,31 @@ struct Changes {
 }
 
 impl Changes {
-    /// Sets this to everything in `pos`, and nothing to turn off.
-    fn all(&mut self, pos: &Position, flips: [usize; 2]) {
+    /// Sets this to everything on `board`, and nothing to turn off.
+    fn all(&mut self, board: &Board, flips: [usize; 2]) {
         self.on.clear();
         self.off.clear();
-        list_pieces(pos, pos.occupied(), &mut self.on);
-        self.pairs.all(pos, flips);
+        list_pieces(board, Bitboard::ALL, &mut self.on);
+        self.pairs.all(board, flips);
     }
 
     /// Sets this to what differs, given the squares that do.
-    fn find(&mut self, before: &Position, after: &Position, touched: Bitboard, flips: [usize; 2]) {
+    fn find(&mut self, before: &Board, after: &Board, touched: Bitboard, flips: [usize; 2]) {
         self.on.clear();
         self.off.clear();
-        list_pieces(before, touched & before.occupied(), &mut self.off);
-        list_pieces(after, touched & after.occupied(), &mut self.on);
+        list_pieces(before, touched, &mut self.off);
+        list_pieces(after, touched, &mut self.on);
         self.pairs.find(before, after, touched, flips);
     }
 }
 
-fn list_pieces(pos: &Position, squares: Bitboard, list: &mut Vec<Input>) {
+#[inline(always)]
+fn list_pieces(board: &Board, squares: Bitboard, list: &mut Vec<Input>) {
     for sq in squares {
-        let (color, kind, sq) = pairs::piece(pos, sq);
-        list.push(input(color, kind, sq));
+        let code = board.0[sq.index()];
+        if code != Board::NOTHING {
+            list.push(input(code, sq));
+        }
     }
 }
 
@@ -181,7 +184,7 @@ impl Accumulator {
     fn new(pos: &Position) -> Accumulator {
         let views = views(pos);
         let mut changes = Changes::default();
-        changes.all(pos, flips(views));
+        changes.all(pos.board(), flips(views));
         let mut acc = Accumulator::ZERO;
         for (side, values) in acc.0.iter_mut().enumerate() {
             update(&NETWORK.input_bias, values, &changes, side, views[side]);
@@ -280,7 +283,7 @@ fn unpack(row: &[u8; HIDDEN]) -> [i8; HIDDEN] {
 /// Every 32 weights of a pair are stored so that 16 bits hold number i of the first 16,
 /// plus 128, in the lower byte and number i of the last 16 in the upper one. So the sum
 /// of the 16-bit values and the sum of their upper bytes give both.
-#[cfg(any(test, not(target_feature = "avx2")))]
+#[cfg(any(test, not(any(target_feature = "avx2", target_feature = "simd128"))))]
 fn update_plain(old: &Hidden, new: &mut Hidden, changes: &Changes, side: usize, view: View) {
     *new = *old;
     let row = |pair: &Pair| unpack(&NETWORK.pair_weights[pair[side] as usize].0);
@@ -299,6 +302,22 @@ fn update_plain(old: &Hidden, new: &mut Hidden, changes: &Changes, side: usize, 
             }
         }
     }
+}
+
+/// Has the start of a pair's weights fetched, as they will be needed soon.
+#[inline(always)]
+pub(crate) fn fetch_pair(pair: u32) {
+    #[cfg(target_arch = "x86_64")]
+    {
+        use std::arch::x86_64::{_MM_HINT_T0, _mm_prefetch};
+        let row = NETWORK.pair_weights[pair as usize].0.as_ptr();
+        for start in [0, 64, 128, 192] {
+            // SAFETY: a prefetch reads nothing into the program.
+            unsafe { _mm_prefetch::<_MM_HINT_T0>(row.wrapping_add(start).cast()) };
+        }
+    }
+    #[cfg(not(target_arch = "x86_64"))]
+    let _ = pair;
 }
 
 /// The same as `update_plain`, 128 values at a time.
@@ -360,6 +379,53 @@ fn update(old: &Hidden, new: &mut Hidden, changes: &Changes, side: usize, view: 
             let new = new.as_mut_ptr().add(start).cast::<__m256i>();
             for (i, v) in values.into_iter().enumerate() {
                 _mm256_storeu_si256(new.add(i), v);
+            }
+        }
+    }
+}
+
+/// The same as `update_plain`, 32 values at a time, for WebAssembly.
+#[cfg(target_feature = "simd128")]
+fn update(old: &Hidden, new: &mut Hidden, changes: &Changes, side: usize, view: View) {
+    use std::arch::wasm32::*;
+    const { assert!(HIDDEN.is_multiple_of(32)) };
+    let row = |pair: &Pair| NETWORK.pair_weights[pair[side] as usize].0.as_ptr();
+    let extra = 128 * (changes.pairs.on.len() as i32 - changes.pairs.off.len() as i32);
+    // SAFETY: all arrays hold a whole number of vectors, and loads and stores do not
+    // need alignment.
+    unsafe {
+        let extra = i16x8_splat(extra as i16);
+        for start in (0..HIDDEN).step_by(32) {
+            let mut words = [i16x8_splat(0); 2];
+            let mut upper = [i16x8_splat(0); 2];
+            for pair in &changes.pairs.on {
+                let row = row(pair).add(start).cast::<v128>();
+                for i in 0..2 {
+                    let w = v128_load(row.add(i));
+                    words[i] = i16x8_add(words[i], w);
+                    upper[i] = i16x8_add(upper[i], i16x8_shr(w, 8));
+                }
+            }
+            for pair in &changes.pairs.off {
+                let row = row(pair).add(start).cast::<v128>();
+                for i in 0..2 {
+                    let w = v128_load(row.add(i));
+                    words[i] = i16x8_sub(words[i], w);
+                    upper[i] = i16x8_sub(upper[i], i16x8_shr(w, 8));
+                }
+            }
+            let lower = |i: usize| i16x8_sub(i16x8_sub(words[i], i16x8_shl(upper[i], 8)), extra);
+            let mut values = [lower(0), lower(1), upper[0], upper[1]];
+            let load = |from: &Hidden, i| v128_load(from.as_ptr().add(start).cast::<v128>().add(i));
+            for (i, v) in values.iter_mut().enumerate() {
+                *v = i16x8_add(*v, load(old, i));
+                for &input in &changes.on {
+                    *v = i16x8_add(*v, load(view.weights(input, side), i));
+                }
+                for &input in &changes.off {
+                    *v = i16x8_sub(*v, load(view.weights(input, side), i));
+                }
+                v128_store(new.as_mut_ptr().add(start).cast::<v128>().add(i), *v);
             }
         }
     }
@@ -468,7 +534,7 @@ fn small_layers(sums: &[i32; SECOND], bucket: usize) -> f32 {
 #[cfg(not(any(target_feature = "avx2", target_feature = "simd128")))]
 use {multiply_halves_plain as multiply_halves, second_layer_plain as second_layer};
 
-#[cfg(not(target_feature = "avx2"))]
+#[cfg(not(any(target_feature = "avx2", target_feature = "simd128")))]
 use update_plain as update;
 
 /// The same as `multiply_halves_plain`, 32 values at a time.
@@ -638,8 +704,8 @@ pub fn evaluate(pos: &Position) -> i32 {
 #[derive(Clone)]
 struct Step {
     acc: Accumulator,
-    /// The position before the move of this step.
-    before: Position,
+    /// The board before the move of this step.
+    before: Board,
     /// How each side sees the board.
     views: [View; 2],
     /// Which halves of `acc` have been worked out yet.
@@ -667,7 +733,7 @@ impl Evaluator {
     pub fn new(pos: &Position, capacity: usize) -> Evaluator {
         let empty = Step {
             acc: Accumulator::ZERO,
-            before: pos.clone(),
+            before: *pos.board(),
             views: views(pos),
             ready: [false; 2],
             scores: [None; 2],
@@ -677,7 +743,7 @@ impl Evaluator {
         steps[0].ready = [true; 2];
         let latest = Latest {
             values: NETWORK.input_bias,
-            position: None,
+            board: None,
         };
         Evaluator {
             steps,
@@ -697,7 +763,7 @@ impl Evaluator {
         }
         self.last += 1;
         let step = &mut self.steps[self.last];
-        step.before.clone_from(pos);
+        step.before = *pos.board();
         step.views = views;
         step.ready = [false; 2];
         step.scores = [None; 2];
@@ -712,27 +778,28 @@ impl Evaluator {
     /// because most of them have the same changes to make.
     fn bring_up_to_date(&mut self, pos: &Position) {
         let last = self.last;
-        let views = self.steps[last].views;
         // The last step worked out for each side.
         let mut from = [last; 2];
         for side in 0..2 {
             while !self.steps[from[side]].ready[side] {
                 from[side] -= 1;
                 // What was worked out for a board seen in another way is of no use.
-                if self.steps[from[side]].views[side] != views[side] {
-                    self.start_from_latest(pos, side, views);
-                    from[side] = last;
+                if self.steps[from[side]].views[side] != self.steps[from[side] + 1].views[side] {
+                    from[side] += 1;
+                    self.start_from_latest(pos, side, from[side]);
+                    break;
                 }
             }
         }
         for i in from[0].min(from[1]) + 1..=last {
             let after = if i == last {
-                pos
+                pos.board()
             } else {
                 &self.steps[i + 1].before
             };
             let before = &self.steps[i].before;
             let touched = pairs::touched(before, after);
+            let views = self.steps[i].views;
             self.changes.find(before, after, touched, flips(views));
             let (done, rest) = self.steps.split_at_mut(i);
             for side in 0..2 {
@@ -745,23 +812,30 @@ impl Evaluator {
         }
     }
 
-    /// For a side that sees the board in another way than some moves ago.
-    fn start_from_latest(&mut self, pos: &Position, side: usize, views: [View; 2]) {
+    /// For a side that sees the board in another way than before the move of step `i`.
+    fn start_from_latest(&mut self, pos: &Position, side: usize, i: usize) {
         /// With more squares changed it is quicker to start over.
         const MOST: u32 = 12;
+        let views = self.steps[i].views;
         let (view, flips) = (views[side], flips(views));
+        let (steps, later) = self.steps.split_at_mut(i + 1);
+        let step = &mut steps[i];
+        let board = if i == self.last {
+            pos.board()
+        } else {
+            &later[0].before
+        };
         let latest = &mut self.latest[side * View::COUNT + view.index()];
-        let near = latest.position.as_ref().and_then(|old| {
-            let touched = pairs::touched(old, pos);
+        let near = latest.board.as_ref().and_then(|old| {
+            let touched = pairs::touched(old, board);
             (touched.count() <= MOST).then_some((old, touched))
         });
         if let Some((old, touched)) = near {
-            self.changes.find(old, pos, touched, flips);
+            self.changes.find(old, board, touched, flips);
         } else {
-            self.changes.all(pos, flips);
+            self.changes.all(board, flips);
             latest.values = NETWORK.input_bias;
         }
-        let step = &mut self.steps[self.last];
         update(
             &latest.values,
             &mut step.acc.0[side],
@@ -771,7 +845,7 @@ impl Evaluator {
         );
         step.ready[side] = true;
         latest.values = step.acc.0[side];
-        latest.position = Some(pos.clone());
+        latest.board = Some(*board);
     }
 
     /// Centipawns for the side to move in `pos`, reached by the moves made so far.

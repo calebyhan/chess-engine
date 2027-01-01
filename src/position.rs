@@ -5,13 +5,40 @@ use crate::bitboard::Bitboard;
 use crate::types::{CastlingRights, Color, Move, PieceType, Square};
 use crate::zobrist;
 
+/// What stands on each square: the kind's number, plus 8 for a black piece.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[repr(align(32))]
+pub struct Board(pub [u8; 64]);
+
+impl Board {
+    pub const NOTHING: u8 = 6;
+
+    #[inline(always)]
+    const fn code(color: Color, kind: PieceType) -> u8 {
+        kind as u8 | (color as u8) << 3
+    }
+
+    #[inline(always)]
+    const fn kind(&self, sq: Square) -> Option<PieceType> {
+        match self.0[sq.index()] & 7 {
+            0 => Some(PieceType::Pawn),
+            1 => Some(PieceType::Knight),
+            2 => Some(PieceType::Bishop),
+            3 => Some(PieceType::Rook),
+            4 => Some(PieceType::Queen),
+            5 => Some(PieceType::King),
+            _ => None,
+        }
+    }
+}
+
 /// A chess position. The bitboards and `board` hold the same information in two
 /// forms and are always updated together.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct Position {
     by_type: [Bitboard; 6],
     by_color: [Bitboard; 2],
-    board: [Option<PieceType>; 64],
+    board: Board,
     pub(crate) side: Color,
     pub(crate) castling: CastlingRights,
     /// Set only when a legal en passant capture exists, so that two positions
@@ -39,7 +66,7 @@ impl Position {
         Position {
             by_type: [Bitboard::EMPTY; 6],
             by_color: [Bitboard::EMPTY; 2],
-            board: [None; 64],
+            board: Board([Board::NOTHING; 64]),
             side: Color::White,
             castling: CastlingRights::NONE,
             en_passant: None,
@@ -92,13 +119,12 @@ impl Position {
 
     #[inline(always)]
     pub fn piece_on(&self, sq: Square) -> Option<PieceType> {
-        self.board[sq.index()]
+        self.board.kind(sq)
     }
 
-    /// The pieces of one kind of both sides.
     #[inline(always)]
-    pub fn kind(&self, kind: PieceType) -> Bitboard {
-        self.by_type[kind.index()]
+    pub fn board(&self) -> &Board {
+        &self.board
     }
 
     pub fn color_on(&self, sq: Square) -> Option<Color> {
@@ -194,13 +220,13 @@ impl Position {
     #[inline(always)]
     pub(crate) fn put(&mut self, color: Color, kind: PieceType, sq: Square) {
         self.toggle(color, kind, Bitboard::from_square(sq));
-        self.board[sq.index()] = Some(kind);
+        self.board.0[sq.index()] = Board::code(color, kind);
     }
 
     #[inline(always)]
     fn remove(&mut self, color: Color, kind: PieceType, sq: Square) {
         self.toggle(color, kind, Bitboard::from_square(sq));
-        self.board[sq.index()] = None;
+        self.board.0[sq.index()] = Board::NOTHING;
     }
 
     #[inline(always)]
@@ -210,8 +236,8 @@ impl Position {
             kind,
             Bitboard::from_square(from) | Bitboard::from_square(to),
         );
-        self.board[from.index()] = None;
-        self.board[to.index()] = Some(kind);
+        self.board.0[from.index()] = Board::NOTHING;
+        self.board.0[to.index()] = Board::code(color, kind);
     }
 
     /// Plays `m`, which must be legal here. Pass the result to `unmake`.
@@ -220,7 +246,7 @@ impl Position {
         let us = self.side;
         let them = us.flip();
         let (from, to) = (m.from(), m.to());
-        let kind = self.board[from.index()].expect("move from an empty square");
+        let kind = self.piece_on(from).expect("move from an empty square");
         let mut hash = self.hash ^ zobrist::black_to_move();
         let mut undo = Undo {
             captured: None,
@@ -237,7 +263,7 @@ impl Position {
 
         if m.is_capture() {
             let sq = capture_square(m);
-            let captured = self.board[sq.index()].expect("capture of an empty square");
+            let captured = self.piece_on(sq).expect("capture of an empty square");
             self.remove(them, captured, sq);
             hash ^= zobrist::piece(them, captured, sq);
             undo.captured = Some(captured);
@@ -295,7 +321,7 @@ impl Position {
             self.remove(us, promoted, to);
             self.put(us, PieceType::Pawn, from);
         } else {
-            let kind = self.board[to.index()].expect("unmake from an empty square");
+            let kind = self.piece_on(to).expect("unmake from an empty square");
             self.relocate(us, kind, to, from);
         }
         if let Some(captured) = undo.captured {
