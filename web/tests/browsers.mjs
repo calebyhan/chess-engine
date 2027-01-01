@@ -57,7 +57,7 @@ for (const name of names) {
     assert.equal(result.state.engine, "ready");
     assert.equal(result.scoreText, "−#1");
     assert.equal(result.best, "Qh4#");
-    assert.equal(result.nodes, 434971, "the engine must search as in the normal build");
+    assert.equal(result.nodes, 442459, "the engine must search as in the normal build");
 
     const engine = page.waitForResponse((r) => r.url().endsWith(".wasm"), { timeout: 20_000 });
     await page.goto(built.resolvedUrls.local[0]);

@@ -115,6 +115,10 @@ scale, up to 60,000 games, 5 s plus 50 ms per move, unbalanced openings.
 | `full-n` with 39 settings tuned for it over 197,130 pairs of games | 60,000, 15,133 / 14,874 / 29,993, +1.5 ± 1.6, LLR 0.41, undecided | |
 | `full-x` with 39 settings tuned for it over 176,582 pairs of games, against `full-x` | 41,456, 9,814 / 9,763 / 21,879, +0.4 ± 1.8, LLR -2.95, rejected | |
 
+With `full-x` the WebAssembly build searched 442459 nodes in the bench instead of 434971. It rounds products in the
+small layers before adding them, and the normal build did not, which had never changed the bench before. Now both
+round alike, at the same speed, so the bench is `442459` everywhere. The matches above were played before that.
+
 ### A night of new ideas (2026-12-31)
 
 Bounds [0, 5] on the normalised scale, up to 60,000 games, 5 s plus 50 ms per move, each against the
