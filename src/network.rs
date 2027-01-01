@@ -16,10 +16,11 @@
 //! updated from the last position that this side saw in the same way.
 
 use crate::bitboard::Bitboard;
-use crate::position::{Position, capture_square, castling_rook};
+use crate::pairs::{self, PAIRS, Pair};
+use crate::position::{Board, Position};
 use crate::types::{Color, Move, PieceType, Square};
 
-const HIDDEN: usize = 1536;
+const HIDDEN: usize = 768;
 /// Inputs for a board, and sets of weights for them.
 const INPUTS: usize = 768;
 const KING_AREAS: usize = 4;
@@ -41,6 +42,9 @@ const SUM_SCALE: f32 = 1.0 / (PRODUCT_ONE * SECOND_ONE);
 const MAX_SCORE: f32 = 20_000.0;
 
 type Hidden = [i16; HIDDEN];
+/// The weights of one attacking pair.
+#[repr(align(64))]
+struct PairRow([u8; HIDDEN]);
 /// The products of both sides, own side first, each up to 127.
 #[repr(align(64))]
 struct Products([u8; HIDDEN]);
@@ -50,6 +54,8 @@ type SecondWeights = [[[i8; 4]; SECOND]; HIDDEN / 4];
 /// The layout of the file the trainer writes, padded to whole 64 bytes.
 #[repr(C, align(64))]
 struct Network {
+    /// In 8 bits, because there are so many, and in the order `add_pairs` explains.
+    pair_weights: [PairRow; PAIRS],
     input_weights: [[Hidden; INPUTS]; KING_AREAS],
     input_bias: Hidden,
     second_weights: [SecondWeights; OUTPUTS],
@@ -68,59 +74,26 @@ static NETWORK: Network = unsafe { std::mem::transmute(*include_bytes!("../netwo
 #[repr(align(64))]
 struct Accumulator([Hidden; 2]);
 
-/// The last hidden layer worked out for a side and a view, and the pieces it is
-/// for. The next position seen that way tends to have most of them.
+/// The last hidden layer worked out for a side and a view, and the board it is
+/// for. The next position seen that way tends to have most of the same pieces.
 #[derive(Clone)]
-#[repr(align(64))]
 struct Latest {
     values: Hidden,
-    pieces: [[Bitboard; 6]; 2],
-}
-
-impl Latest {
-    /// For an empty board.
-    fn new() -> Latest {
-        Latest {
-            values: NETWORK.input_bias,
-            pieces: [[Bitboard(0); 6]; 2],
-        }
-    }
-
-    /// Turns on and off what differs from `pos`.
-    fn bring_to(&mut self, pos: &Position, side: Color, view: View) {
-        for color in [Color::White, Color::Black] {
-            for kind in PieceType::ALL {
-                let old = &mut self.pieces[color.index()][kind.index()];
-                let new = pos.pieces(color, kind);
-                let weights = |sq| view.weights(input(color, kind, sq), side.index());
-                for sq in Bitboard(new.0 & !old.0) {
-                    for (v, w) in self.values.iter_mut().zip(weights(sq)) {
-                        *v += w;
-                    }
-                }
-                for sq in Bitboard(old.0 & !new.0) {
-                    for (v, w) in self.values.iter_mut().zip(weights(sq)) {
-                        *v -= w;
-                    }
-                }
-                *old = new;
-            }
-        }
-    }
+    board: Option<Board>,
 }
 
 /// One input, numbered for White and for Black.
 type Input = [u16; 2];
 
 #[inline(always)]
-fn input(color: Color, kind: PieceType, sq: Square) -> Input {
-    let base = 64 * kind.index() + sq.index();
-    let own = base as u16;
-    let other = (base + INPUTS / 2) as u16;
+fn input(code: u8, sq: Square) -> Input {
+    let base = 64 * u16::from(code & 7) + sq.index() as u16;
+    let other = base + INPUTS as u16 / 2;
     // Black sees the board upside down.
-    match color {
-        Color::White => [own, other ^ 56],
-        Color::Black => [other, own ^ 56],
+    if code & 8 == 0 {
+        [base, other ^ 56]
+    } else {
+        [other, base ^ 56]
     }
 }
 
@@ -167,43 +140,40 @@ impl View {
     }
 }
 
-/// The inputs a move turns on and off. Only castling turns on two.
-#[derive(Clone, Copy, Default)]
+/// The inputs that differ between two positions.
+#[derive(Clone, Default)]
 struct Changes {
-    on: [Input; 2],
-    off: [Input; 2],
-    on_count: u8,
-    off_count: u8,
+    on: Vec<Input>,
+    off: Vec<Input>,
+    pairs: pairs::Changes,
 }
 
 impl Changes {
-    fn turn_on(&mut self, input: Input) {
-        self.on[usize::from(self.on_count)] = input;
-        self.on_count += 1;
+    /// Sets this to everything on `board`, and nothing to turn off.
+    fn all(&mut self, board: &Board, flips: [usize; 2]) {
+        self.on.clear();
+        self.off.clear();
+        list_pieces(board, Bitboard::ALL, &mut self.on);
+        self.pairs.all(board, flips);
     }
 
-    fn turn_off(&mut self, input: Input) {
-        self.off[usize::from(self.off_count)] = input;
-        self.off_count += 1;
+    /// Sets this to what differs, given the squares that do.
+    fn find(&mut self, before: &Board, after: &Board, touched: Bitboard, flips: [usize; 2]) {
+        self.on.clear();
+        self.off.clear();
+        list_pieces(before, touched, &mut self.off);
+        list_pieces(after, touched, &mut self.on);
+        self.pairs.find(before, after, touched, flips);
     }
+}
 
-    /// Of `m`, which is about to be played in `pos`.
-    fn of(pos: &Position, m: Move) -> Changes {
-        let us = pos.side_to_move();
-        let kind = pos.piece_on(m.from()).expect("move from an empty square");
-        let mut changes = Changes::default();
-        changes.turn_off(input(us, kind, m.from()));
-        changes.turn_on(input(us, m.promotion().unwrap_or(kind), m.to()));
-        if m.is_capture() {
-            let sq = capture_square(m);
-            let captured = pos.piece_on(sq).expect("capture of an empty square");
-            changes.turn_off(input(us.flip(), captured, sq));
+#[inline(always)]
+fn list_pieces(board: &Board, squares: Bitboard, list: &mut Vec<Input>) {
+    for sq in squares {
+        let code = board.0[sq.index()];
+        if code != Board::NOTHING {
+            list.push(input(code, sq));
         }
-        if let Some((from, to)) = castling_rook(m) {
-            changes.turn_off(input(us, PieceType::Rook, from));
-            changes.turn_on(input(us, PieceType::Rook, to));
-        }
-        changes
     }
 }
 
@@ -212,39 +182,14 @@ impl Accumulator {
 
     /// Worked out from nothing but the position.
     fn new(pos: &Position) -> Accumulator {
-        Accumulator([Color::White, Color::Black].map(|side| {
-            let mut empty = Latest::new();
-            empty.bring_to(pos, side, View::new(side, pos.king(side)));
-            empty.values
-        }))
-    }
-
-    /// Sets one side's half to that of `before` with `changes` applied, in one
-    /// pass. `view` is how that side sees both.
-    #[inline]
-    fn update(&mut self, before: &Accumulator, changes: &Changes, side: usize, view: View) {
-        let weights = |input| view.weights(input, side);
-        let (new, old) = (&mut self.0[side], &before.0[side]);
-        let (on, off) = (weights(changes.on[0]), weights(changes.off[0]));
-        match (changes.on_count, changes.off_count) {
-            (1, 1) => {
-                for i in 0..HIDDEN {
-                    new[i] = old[i] + on[i] - off[i];
-                }
-            }
-            (1, 2) => {
-                let off2 = weights(changes.off[1]);
-                for i in 0..HIDDEN {
-                    new[i] = old[i] + on[i] - off[i] - off2[i];
-                }
-            }
-            _ => {
-                let (on2, off2) = (weights(changes.on[1]), weights(changes.off[1]));
-                for i in 0..HIDDEN {
-                    new[i] = old[i] + on[i] - off[i] + on2[i] - off2[i];
-                }
-            }
+        let views = views(pos);
+        let mut changes = Changes::default();
+        changes.all(pos.board(), flips(views));
+        let mut acc = Accumulator::ZERO;
+        for (side, values) in acc.0.iter_mut().enumerate() {
+            update(&NETWORK.input_bias, values, &changes, side, views[side]);
         }
+        acc
     }
 
     /// Centipawns for the side to move in `pos`, which this must belong to.
@@ -280,6 +225,12 @@ pub const PRODUCTS: usize = HIDDEN / 2;
 pub fn arranged(order: &[usize]) -> Vec<u8> {
     assert_eq!(order.len(), PRODUCTS);
     let mut bytes = Vec::with_capacity(size_of::<Network>());
+    for PairRow(row) in &NETWORK.pair_weights {
+        let row = pack(&std::array::from_fn(|i| {
+            unpack(row)[i / PRODUCTS * PRODUCTS + order[i % PRODUCTS]]
+        }));
+        bytes.extend_from_slice(&row);
+    }
     let weights = NETWORK.input_weights.as_flattened();
     for hidden in weights.iter().chain([&NETWORK.input_bias]) {
         for half in hidden.as_chunks::<PRODUCTS>().0 {
@@ -300,6 +251,184 @@ pub fn arranged(order: &[usize]) -> Vec<u8> {
     let file: &[u8] = include_bytes!("../networks/net.bin");
     bytes.extend_from_slice(&file[bytes.len()..]);
     bytes
+}
+
+fn views(pos: &Position) -> [View; 2] {
+    [Color::White, Color::Black].map(|side| View::new(side, pos.king(side)))
+}
+
+/// What each side changes in a square's number to see the board its way.
+fn flips(views: [View; 2]) -> [usize; 2] {
+    [0, 56].map(|turn| turn ^ usize::from(views[turn / 56].mirror))
+}
+
+/// Puts the weights of a pair in the order they are stored in.
+fn pack(weights: &[i8; HIDDEN]) -> [u8; HIDDEN] {
+    std::array::from_fn(|i| {
+        let weight = weights[i / 32 * 32 + i % 32 / 2 + i % 2 * 16] as u8;
+        if i % 2 == 0 { weight ^ 0x80 } else { weight }
+    })
+}
+
+/// The opposite of `pack`.
+fn unpack(row: &[u8; HIDDEN]) -> [i8; HIDDEN] {
+    std::array::from_fn(|i| {
+        let byte = row[i / 32 * 32 + i % 16 * 2 + i % 32 / 16];
+        (if i % 32 < 16 { byte ^ 0x80 } else { byte }) as i8
+    })
+}
+
+/// Sets `new`, the hidden layer of `side`, to `old` with inputs turned on and off.
+///
+/// Every 32 weights of a pair are stored so that 16 bits hold number i of the first 16,
+/// plus 128, in the lower byte and number i of the last 16 in the upper one. So the sum
+/// of the 16-bit values and the sum of their upper bytes give both.
+#[cfg(any(test, not(any(target_feature = "avx2", target_feature = "simd128"))))]
+fn update_plain(old: &Hidden, new: &mut Hidden, changes: &Changes, side: usize, view: View) {
+    *new = *old;
+    let row = |pair: &Pair| unpack(&NETWORK.pair_weights[pair[side] as usize].0);
+    for (inputs, pairs, sign) in [
+        (&changes.on, &changes.pairs.on, 1),
+        (&changes.off, &changes.pairs.off, -1),
+    ] {
+        for &input in inputs {
+            for (v, w) in new.iter_mut().zip(view.weights(input, side)) {
+                *v += sign * w;
+            }
+        }
+        for pair in pairs {
+            for (v, w) in new.iter_mut().zip(row(pair)) {
+                *v += sign * i16::from(w);
+            }
+        }
+    }
+}
+
+/// Has the start of a pair's weights fetched, as they will be needed soon.
+#[inline(always)]
+pub(crate) fn fetch_pair(pair: u32) {
+    #[cfg(target_arch = "x86_64")]
+    {
+        use std::arch::x86_64::{_MM_HINT_T0, _mm_prefetch};
+        let row = NETWORK.pair_weights[pair as usize].0.as_ptr();
+        for start in [0, 64, 128, 192] {
+            // SAFETY: a prefetch reads nothing into the program.
+            unsafe { _mm_prefetch::<_MM_HINT_T0>(row.wrapping_add(start).cast()) };
+        }
+    }
+    #[cfg(not(target_arch = "x86_64"))]
+    let _ = pair;
+}
+
+/// The same as `update_plain`, 128 values at a time.
+#[cfg(target_feature = "avx2")]
+fn update(old: &Hidden, new: &mut Hidden, changes: &Changes, side: usize, view: View) {
+    use std::arch::x86_64::*;
+    /// Vectors of 32 pair weights worked on at once, as many as fit in the registers.
+    const AT_ONCE: usize = 4;
+    const { assert!(HIDDEN.is_multiple_of(32 * AT_ONCE)) };
+    let row = |pair: &Pair| NETWORK.pair_weights[pair[side] as usize].0.as_ptr();
+    let extra = 128 * (changes.pairs.on.len() as i32 - changes.pairs.off.len() as i32);
+    // SAFETY: the build has AVX2, and all arrays hold a whole number of vectors. Rows
+    // are aligned to 64 bytes, and the other loads and stores do not need alignment.
+    unsafe {
+        let extra = _mm256_set1_epi16(extra as i16);
+        for start in (0..HIDDEN).step_by(32 * AT_ONCE) {
+            let mut words = [_mm256_setzero_si256(); AT_ONCE];
+            let mut upper = [_mm256_setzero_si256(); AT_ONCE];
+            for pair in &changes.pairs.on {
+                let row = row(pair).add(start).cast::<__m256i>();
+                for i in 0..AT_ONCE {
+                    let w = _mm256_load_si256(row.add(i));
+                    words[i] = _mm256_add_epi16(words[i], w);
+                    upper[i] = _mm256_add_epi16(upper[i], _mm256_srai_epi16::<8>(w));
+                }
+            }
+            for pair in &changes.pairs.off {
+                let row = row(pair).add(start).cast::<__m256i>();
+                for i in 0..AT_ONCE {
+                    let w = _mm256_load_si256(row.add(i));
+                    words[i] = _mm256_sub_epi16(words[i], w);
+                    upper[i] = _mm256_sub_epi16(upper[i], _mm256_srai_epi16::<8>(w));
+                }
+            }
+            let mut values = [_mm256_setzero_si256(); 2 * AT_ONCE];
+            for i in 0..AT_ONCE {
+                let lower = _mm256_sub_epi16(words[i], _mm256_slli_epi16::<8>(upper[i]));
+                values[2 * i] = _mm256_sub_epi16(lower, extra);
+                values[2 * i + 1] = upper[i];
+            }
+            let load = |from: &Hidden, i| {
+                _mm256_loadu_si256(from.as_ptr().add(start).cast::<__m256i>().add(i))
+            };
+            for (i, v) in values.iter_mut().enumerate() {
+                *v = _mm256_add_epi16(*v, load(old, i));
+            }
+            for &input in &changes.on {
+                let weights = view.weights(input, side);
+                for (i, v) in values.iter_mut().enumerate() {
+                    *v = _mm256_add_epi16(*v, load(weights, i));
+                }
+            }
+            for &input in &changes.off {
+                let weights = view.weights(input, side);
+                for (i, v) in values.iter_mut().enumerate() {
+                    *v = _mm256_sub_epi16(*v, load(weights, i));
+                }
+            }
+            let new = new.as_mut_ptr().add(start).cast::<__m256i>();
+            for (i, v) in values.into_iter().enumerate() {
+                _mm256_storeu_si256(new.add(i), v);
+            }
+        }
+    }
+}
+
+/// The same as `update_plain`, 32 values at a time, for WebAssembly.
+#[cfg(target_feature = "simd128")]
+fn update(old: &Hidden, new: &mut Hidden, changes: &Changes, side: usize, view: View) {
+    use std::arch::wasm32::*;
+    const { assert!(HIDDEN.is_multiple_of(32)) };
+    let row = |pair: &Pair| NETWORK.pair_weights[pair[side] as usize].0.as_ptr();
+    let extra = 128 * (changes.pairs.on.len() as i32 - changes.pairs.off.len() as i32);
+    // SAFETY: all arrays hold a whole number of vectors, and loads and stores do not
+    // need alignment.
+    unsafe {
+        let extra = i16x8_splat(extra as i16);
+        for start in (0..HIDDEN).step_by(32) {
+            let mut words = [i16x8_splat(0); 2];
+            let mut upper = [i16x8_splat(0); 2];
+            for pair in &changes.pairs.on {
+                let row = row(pair).add(start).cast::<v128>();
+                for i in 0..2 {
+                    let w = v128_load(row.add(i));
+                    words[i] = i16x8_add(words[i], w);
+                    upper[i] = i16x8_add(upper[i], i16x8_shr(w, 8));
+                }
+            }
+            for pair in &changes.pairs.off {
+                let row = row(pair).add(start).cast::<v128>();
+                for i in 0..2 {
+                    let w = v128_load(row.add(i));
+                    words[i] = i16x8_sub(words[i], w);
+                    upper[i] = i16x8_sub(upper[i], i16x8_shr(w, 8));
+                }
+            }
+            let lower = |i: usize| i16x8_sub(i16x8_sub(words[i], i16x8_shl(upper[i], 8)), extra);
+            let mut values = [lower(0), lower(1), upper[0], upper[1]];
+            let load = |from: &Hidden, i| v128_load(from.as_ptr().add(start).cast::<v128>().add(i));
+            for (i, v) in values.iter_mut().enumerate() {
+                *v = i16x8_add(*v, load(old, i));
+                for &input in &changes.on {
+                    *v = i16x8_add(*v, load(view.weights(input, side), i));
+                }
+                for &input in &changes.off {
+                    *v = i16x8_sub(*v, load(view.weights(input, side), i));
+                }
+                v128_store(new.as_mut_ptr().add(start).cast::<v128>().add(i), *v);
+            }
+        }
+    }
 }
 
 /// Clamps the hidden layer and multiplies its first half by its second.
@@ -404,6 +533,9 @@ fn small_layers(sums: &[i32; SECOND], bucket: usize) -> f32 {
 
 #[cfg(not(any(target_feature = "avx2", target_feature = "simd128")))]
 use {multiply_halves_plain as multiply_halves, second_layer_plain as second_layer};
+
+#[cfg(not(any(target_feature = "avx2", target_feature = "simd128")))]
+use update_plain as update;
 
 /// The same as `multiply_halves_plain`, 32 values at a time.
 #[cfg(target_feature = "avx2")]
@@ -572,7 +704,8 @@ pub fn evaluate(pos: &Position) -> i32 {
 #[derive(Clone)]
 struct Step {
     acc: Accumulator,
-    changes: Changes,
+    /// The board before the move of this step.
+    before: Board,
     /// How each side sees the board.
     views: [View; 2],
     /// Which halves of `acc` have been worked out yet.
@@ -591,6 +724,8 @@ pub struct Evaluator {
     last: usize,
     /// By side and view.
     latest: Vec<Latest>,
+    /// Kept to save allocating it each time.
+    changes: Changes,
 }
 
 impl Evaluator {
@@ -598,19 +733,23 @@ impl Evaluator {
     pub fn new(pos: &Position, capacity: usize) -> Evaluator {
         let empty = Step {
             acc: Accumulator::ZERO,
-            changes: Changes::default(),
-            views: [View::default(); 2],
+            before: *pos.board(),
+            views: views(pos),
             ready: [false; 2],
             scores: [None; 2],
         };
         let mut steps = vec![empty; capacity + 1];
         steps[0].acc = Accumulator::new(pos);
-        steps[0].views = [Color::White, Color::Black].map(|side| View::new(side, pos.king(side)));
         steps[0].ready = [true; 2];
+        let latest = Latest {
+            values: NETWORK.input_bias,
+            board: None,
+        };
         Evaluator {
             steps,
             last: 0,
-            latest: vec![Latest::new(); 2 * View::COUNT],
+            latest: vec![latest; 2 * View::COUNT],
+            changes: Changes::default(),
         }
     }
 
@@ -624,8 +763,8 @@ impl Evaluator {
         }
         self.last += 1;
         let step = &mut self.steps[self.last];
+        step.before = *pos.board();
         step.views = views;
-        step.changes = Changes::of(pos, m);
         step.ready = [false; 2];
         step.scores = [None; 2];
     }
@@ -635,42 +774,88 @@ impl Evaluator {
         self.last -= 1;
     }
 
-    /// Works out one side's half for `pos`, reached by the moves made so far.
-    fn bring_up_to_date(&mut self, pos: &Position, color: Color) {
-        let (last, side) = (self.last, color.index());
-        let view = self.steps[last].views[side];
-        let mut from = last;
-        while !self.steps[from].ready[side] {
-            from -= 1;
-            // What was worked out for a board seen in another way is of no use.
-            if self.steps[from].views[side] != view {
-                let latest = &mut self.latest[side * View::COUNT + view.index()];
-                latest.bring_to(pos, color, view);
-                self.steps[last].acc.0[side] = latest.values;
-                self.steps[last].ready[side] = true;
-                return;
+    /// Works out both halves for `pos`, reached by the moves made so far. Both at once,
+    /// because most of them have the same changes to make.
+    fn bring_up_to_date(&mut self, pos: &Position) {
+        let last = self.last;
+        // The last step worked out for each side.
+        let mut from = [last; 2];
+        for side in 0..2 {
+            while !self.steps[from[side]].ready[side] {
+                from[side] -= 1;
+                // What was worked out for a board seen in another way is of no use.
+                if self.steps[from[side]].views[side] != self.steps[from[side] + 1].views[side] {
+                    from[side] += 1;
+                    self.start_from_latest(pos, side, from[side]);
+                    break;
+                }
             }
         }
-        for i in from + 1..=last {
-            let (before, after) = self.steps.split_at_mut(i);
-            let step = &mut after[0];
-            step.acc
-                .update(&before[i - 1].acc, &step.changes, side, view);
-            step.ready[side] = true;
+        for i in from[0].min(from[1]) + 1..=last {
+            let after = if i == last {
+                pos.board()
+            } else {
+                &self.steps[i + 1].before
+            };
+            let before = &self.steps[i].before;
+            let touched = pairs::touched(before, after);
+            let views = self.steps[i].views;
+            self.changes.find(before, after, touched, flips(views));
+            let (done, rest) = self.steps.split_at_mut(i);
+            for side in 0..2 {
+                if i > from[side] {
+                    let (old, new) = (&done[i - 1].acc.0[side], &mut rest[0].acc.0[side]);
+                    update(old, new, &self.changes, side, views[side]);
+                    rest[0].ready[side] = true;
+                }
+            }
         }
+    }
+
+    /// For a side that sees the board in another way than before the move of step `i`.
+    fn start_from_latest(&mut self, pos: &Position, side: usize, i: usize) {
+        /// With more squares changed it is quicker to start over.
+        const MOST: u32 = 12;
+        let views = self.steps[i].views;
+        let (view, flips) = (views[side], flips(views));
+        let (steps, later) = self.steps.split_at_mut(i + 1);
+        let step = &mut steps[i];
+        let board = if i == self.last {
+            pos.board()
+        } else {
+            &later[0].before
+        };
+        let latest = &mut self.latest[side * View::COUNT + view.index()];
+        let near = latest.board.as_ref().and_then(|old| {
+            let touched = pairs::touched(old, board);
+            (touched.count() <= MOST).then_some((old, touched))
+        });
+        if let Some((old, touched)) = near {
+            self.changes.find(old, board, touched, flips);
+        } else {
+            self.changes.all(board, flips);
+            latest.values = NETWORK.input_bias;
+        }
+        update(
+            &latest.values,
+            &mut step.acc.0[side],
+            &self.changes,
+            side,
+            view,
+        );
+        step.ready[side] = true;
+        latest.values = step.acc.0[side];
+        latest.board = Some(*board);
     }
 
     /// Centipawns for the side to move in `pos`, reached by the moves made so far.
     pub fn evaluate(&mut self, pos: &Position) -> i32 {
         let side = pos.side_to_move().index();
-        let last = self.last;
-        if let Some(score) = self.steps[last].scores[side] {
+        if let Some(score) = self.steps[self.last].scores[side] {
             return score;
         }
-        for color in [Color::White, Color::Black] {
-            self.bring_up_to_date(pos, color);
-        }
-        let step = &mut self.steps[last];
+        self.bring_up_to_date(pos);
+        let step = &mut self.steps[self.last];
         let score = step.acc.score(pos);
         step.scores[side] = Some(score);
         score
@@ -716,6 +901,33 @@ mod tests {
             pos.unmake(m, undo);
             evaluator.unmake();
         }
+    }
+
+    #[test]
+    fn fast_and_plain_updates_agree() {
+        let numbers = |from: usize, count: usize| {
+            (0..count)
+                .map(|i| [((from + i * 7919) % PAIRS) as u32; 2])
+                .collect()
+        };
+        for (on, off) in [(0, 0), (1, 0), (0, 3), (9, 5), (120, 2)] {
+            let changes = Changes {
+                on: vec![[5, 700]; on.min(3)],
+                off: vec![[9, 400]; off.min(2)],
+                pairs: pairs::Changes {
+                    on: numbers(on, on),
+                    off: numbers(500, off),
+                },
+            };
+            let view = View { mirror: 7, area: 2 };
+            let old = std::array::from_fn(|i| (i % 300) as i16 - 100);
+            let (mut fast, mut plain) = ([0; HIDDEN], [0; HIDDEN]);
+            update(&old, &mut fast, &changes, 1, view);
+            update_plain(&old, &mut plain, &changes, 1, view);
+            assert_eq!(fast, plain);
+        }
+        let weights = std::array::from_fn(|i| (i * 31 % 255) as u8 as i8);
+        assert_eq!(unpack(&pack(&weights)), weights);
     }
 
     #[test]

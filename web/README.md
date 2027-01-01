@@ -84,6 +84,8 @@ It needs two secrets, under Settings, Secrets and variables, Actions on GitHub. 
 ## Good to know
 
 - A search cannot be interrupted from outside. Stopping one ends its worker and starts a new one.
+- The engine here is the version at `de4e157`, which `engine/Cargo.toml` names. Newer ones have a network of 46 MB, too much
+  to download and more than Cloudflare allows in one file. They can run in a browser too, with the same results.
 - The engine uses one thread and 32 MB for positions already searched. More threads would need two response
   headers, `Cross-Origin-Opener-Policy` and `Cross-Origin-Embedder-Policy`, in `public/_headers`, and changes to
   the engine's build.

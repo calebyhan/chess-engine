@@ -357,3 +357,28 @@ The matches are in `CHANGELOG.md`.
 | `15015046` | 0.007954 | 0.007657 | 0.007236 |
 | `15050344` | 0.006192 | 0.005799 | 0.005497 |
 | `15138108` | 0.006616 | 0.006233 | 0.005851 |
+
+## attacks-768 and attacks-1024 (2027-01-01)
+
+`attacks-768` is in the engine. Both tell which piece attacks or defends which, as `pairs-1024` of December did, but
+without pairs that say the same twice, and on twice the data.
+
+- SHA-256 after `arrange` with part 0 of task 50 of run `14336014`:
+  - `attacks-768`: `dc1d4d5f808a56eefa2a7c3a45c05b928fea6e9fe8b10aff71f8b0d7b8ae8131`,
+    `69bdcb78b39a...` as trained
+  - `attacks-1024`: `1eff88fccd36d0aae14eee73820cedb4ccbbec5fdd85b43cb9152a8673506bcf`,
+    `10c9a658bd14...` as trained
+- Shape: 768 inputs for the pieces in 4 king areas and 53,564 for the pairs, whose weights take 8 bits, 768 or 1,024
+  hidden values, then layers of 16 and 32 in 8 sets
+- Data: that of `full-x`, 3,414,164,294 positions
+- Training: on Longleaf, 400 superbatches, the next layer's weights rounded as in the engine, otherwise as `full-x`.
+  2 h 22 min and 3 h 2 min on an RTX Pro 6000
+
+| Error on part 0 of | `full-x` | `attacks-768` | `attacks-1024` |
+|---|---|---|---|
+| `14336014`, task 50 | 0.009698 | 0.009626 | 0.009633 |
+| `14399703`, task 32 | 0.007934 | 0.007771 | 0.007736 |
+| `14462366`, task 32 | 0.007871 | 0.007695 | 0.007668 |
+| `15015046`, task 30 | 0.007657 | 0.007476 | 0.007409 |
+| `15050344`, task 30 | 0.005799 | 0.005604 | 0.005560 |
+| `15138108`, task 80 | 0.006233 | 0.005972 | 0.005942 |

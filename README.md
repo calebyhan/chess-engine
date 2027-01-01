@@ -31,7 +31,7 @@ needs `rustup component add llvm-tools`.
 
 Other commands:
 
-    chess-engine bench              search a fixed set of positions; prints 442397 nodes
+    chess-engine bench              search a fixed set of positions; prints 377883 nodes
     chess-engine perft 6            count the positions six moves deep
     cargo test --release            run all tests, in about a minute
 
@@ -41,8 +41,9 @@ Other commands:
 - **Search:** alpha-beta with iterative deepening, a transposition table, null move pruning, late move reductions,
   futility pruning, static exchange evaluation, several move histories, corrections to the evaluation, and
   several threads that share the table.
-- **Evaluation:** a network with 768 inputs in 4 king areas, 1,536 hidden values for each side, then layers of 16 and 32,
-  in 8 sets by the number of pieces. It is updated move by move, with integers and AVX2.
+- **Evaluation:** a network that sees which piece stands where, in 4 king areas, and which piece attacks or defends which,
+  as 53,564 more inputs. It has 768 hidden values for each side, then layers of 16 and 32, in 8 sets by the number of
+  pieces. It is updated move by move, with integers and AVX2.
 - **Training:** the engine plays itself, and the positions, scores and results train the next network.
   [networks/README.md](networks/README.md) lists the data and settings behind each one.
 

@@ -5,6 +5,7 @@ version = 4
 [[package]]
 name = "chess-engine"
 version = "0.1.0"
+source = "git+https://github.com/calebyhan/chess-engine?rev=de4e157#de4e1578eed4b9aca57a887d0fc24dd7dc7aa38a"
 
 [[package]]
 name = "chess-engine-web"

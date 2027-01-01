@@ -9,7 +9,9 @@ publish = false
 crate-type = ["cdylib"]
 
 [dependencies]
-chess-engine = { path = "../.." }
+# The last version with a small network. Newer ones see which piece attacks which, which
+# takes 46 MB: too much to download for a visitor, and more than Cloudflare allows in a file.
+chess-engine = { git = "https://github.com/calebyhan/chess-engine", rev = "de4e157" }
 
 [profile.release]
 lto = "fat"

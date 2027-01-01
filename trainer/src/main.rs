@@ -4,8 +4,10 @@
 //!
 //! Checkpoints go to `data/networks`. The layout must match `src/network.rs`.
 
+mod inputs;
+
 use bullet_lib::{
-    game::{inputs::ChessBucketsMirrored, outputs::MaterialCount},
+    game::{inputs::SparseInputType, outputs::MaterialCount},
     nn::{
         InitSettings, Shape,
         optimiser::{AdamW, AdamWParams},
@@ -17,17 +19,10 @@ use bullet_lib::{
     },
     value::{ValueTrainerBuilder, loader::DirectSequentialDataLoader},
 };
+use inputs::{Inputs, KING_AREAS, PIECES};
 
 /// Sets of weights after the hidden layer, chosen by the number of pieces left.
 const OUTPUTS: usize = 8;
-/// Which set of input weights to use for a king on files a to d, rank by rank.
-const KING_AREA: [usize; 32] = {
-    let mut areas = [3; 32];
-    (areas[0], areas[1], areas[2], areas[3]) = (0, 0, 1, 1);
-    (areas[4], areas[5], areas[6], areas[7]) = (2, 2, 2, 2);
-    areas
-};
-const KING_AREAS: usize = 4;
 const SCALE: f32 = 400.0;
 const HIDDEN_ONE: i16 = 255;
 const SECOND_ONE: i16 = 64;
@@ -48,6 +43,26 @@ fn by_set(weights: &[f32], outputs: usize) -> Vec<f32> {
     to
 }
 
+/// The weights of pairs, limited to 8 bits and as the engine keeps them: of every 32,
+/// number i of the first 16 with its highest bit flipped, then number i of the last 16.
+fn packed(weights: &[f32]) -> Vec<f32> {
+    let one = f32::from(HIDDEN_ONE);
+    let whole = |w: f32| (w * one).round().clamp(-127.0, 127.0);
+    let mut to = Vec::with_capacity(weights.len());
+    for group in weights.as_chunks::<32>().0 {
+        for i in 0..16 {
+            let (lower, upper) = (whole(group[i]), whole(group[16 + i]));
+            let flipped = if lower < 0.0 {
+                lower + 128.0
+            } else {
+                lower - 128.0
+            };
+            to.extend([flipped / one, upper / one]);
+        }
+    }
+    to
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let [name, hidden, superbatches, data] = &args[..] else {
@@ -61,10 +76,14 @@ fn main() {
         // Its default limits keep weights within 1.98, so that those of the second
         // layer fit 8 bits.
         .optimiser(AdamW)
-        // The board is mirrored for a king on files e to h.
-        .inputs(ChessBucketsMirrored::new(KING_AREA))
+        .inputs(Inputs)
         .output_buckets(MaterialCount::<OUTPUTS>)
         .save_format(&[
+            // There are so many pairs that their weights are kept in 8 bits.
+            SavedFormat::id("pairs")
+                .transform(|_, w| packed(&w))
+                .round()
+                .quantise::<i8>(HIDDEN_ONE),
             // What all areas have in common is added to each.
             SavedFormat::id("l0w")
                 .transform(|store, w| {
@@ -101,12 +120,23 @@ fn main() {
         ])
         .loss_fn(|output, target| output.sigmoid().squared_error(target))
         .build(|builder, own_inputs, other_inputs, outputs| {
-            let common = Shape::new(hidden, 768);
+            let common = Shape::new(hidden, PIECES);
             let common = builder.new_weights("common", common, InitSettings::Zeroed);
-            let mut layer = builder.new_affine("l0", 768 * KING_AREAS, hidden);
+            let mut layer = builder.new_affine("l0", PIECES * KING_AREAS, hidden);
             layer.init_with_effective_input_size(32);
-            layer.weights = layer.weights + common.repeat(KING_AREAS);
-            let second = builder.new_affine("l1", hidden, OUTPUTS * SECOND);
+            let pieces = layer.weights + common.repeat(KING_AREAS);
+            // Pairs start at zero, so that those seldom seen do not stay random. They
+            // have weights of their own to have a limit of their own.
+            let inputs = Inputs.num_inputs();
+            let pairs = Shape::new(hidden, inputs - PIECES * KING_AREAS);
+            let pairs = builder.new_weights("pairs", pairs, InitSettings::Zeroed);
+            // One column for each input, so joining the columns end to end is enough.
+            let pieces = pieces.reshape((pieces.shape().size(), 1));
+            let pairs = pairs.reshape((pairs.shape().size(), 1));
+            layer.weights = pieces.concat(pairs).reshape((hidden, inputs));
+            let mut second = builder.new_affine("l1", hidden, OUTPUTS * SECOND);
+            // Rounded as they will be in the engine, so that training allows for it.
+            second.weights = second.weights.faux_quantise(f32::from(SECOND_ONE), true);
             let third = builder.new_affine("l2", SECOND, OUTPUTS * THIRD);
             let output = builder.new_affine("l3", THIRD, OUTPUTS);
             // Each half of the hidden layer is multiplied by the other.
@@ -128,6 +158,13 @@ fn main() {
     };
     trainer.optimiser.set_params_for_weight("l0w", limits);
     trainer.optimiser.set_params_for_weight("common", limits);
+    // What fits 8 bits.
+    let limits = AdamWParams {
+        max_weight: 127.0 / f32::from(HIDDEN_ONE),
+        min_weight: -127.0 / f32::from(HIDDEN_ONE),
+        ..Default::default()
+    };
+    trainer.optimiser.set_params_for_weight("pairs", limits);
 
     let schedule = TrainingSchedule {
         net_id: name.clone(),
@@ -153,7 +190,7 @@ fn main() {
         save_rate: 10,
     };
     let settings = LocalSettings {
-        threads: 4,
+        threads: 7,
         test_set: None,
         output_directory: "data/networks",
         batch_queue_size: 64,
