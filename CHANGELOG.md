@@ -113,6 +113,7 @@ scale, up to 60,000 games, 5 s plus 50 ms per move, unbalanced openings.
 | `full-x`, the data of the network before it and 920 million new positions | 44,532, 11,167 / 10,862 / 22,503, +2.4 ± 1.8, LLR 3.15, accepted | `6a42bf1`, bench `434971` |
 | `full-n`, the same without the two oldest runs | 42,750, 10,853 / 10,794 / 21,103, +0.5 ± 1.9, LLR -2.95, rejected | |
 | `full-n` with 39 settings tuned for it over 197,130 pairs of games | 60,000, 15,133 / 14,874 / 29,993, +1.5 ± 1.6, LLR 0.41, undecided | |
+| `full-x` with 39 settings tuned for it over 176,582 pairs of games, against `full-x` | 41,456, 9,814 / 9,763 / 21,879, +0.4 ± 1.8, LLR -2.95, rejected | |
 
 ### A night of new ideas (2026-12-31)
 
