@@ -50,66 +50,66 @@ pub fn set(values: &[i32]) {
 
 parameters! {
     /// Give up on the opponent's behalf when this far ahead, for each ply left.
-    far_ahead = 84 in 20..180;
+    far_ahead = 94 in 20..180;
     /// How much of what the guess is above the bound to return then, in 1024ths.
-    ahead_trust = 704 in 0..1024;
+    ahead_trust = 717 in 0..1024;
     /// Look at captures only when this far behind: always, and for each squared ply.
-    far_behind_base = 376 in 0..500;
-    far_behind_growth = 296 in 30..400;
+    far_behind_base = 365 in 0..500;
+    far_behind_growth = 331 in 30..400;
     /// Plies to take off after passing, in 1024ths: always, for each ply of depth
     /// and for each centipawn ahead.
-    null_move_base = 4085 in 2048..6144;
-    null_move_depth = 342 in 64..512;
+    null_move_base = 4017 in 2048..6144;
+    null_move_depth = 322 in 64..512;
     null_move_ahead = 5 in 0..10;
     /// Skip quiet moves when this far behind, plus some for each ply left.
-    hopeless_base = 35 in 0..300;
-    hopeless_depth = 51 in 5..250;
+    hopeless_base = 63 in 0..300;
+    hopeless_depth = 52 in 5..250;
     /// Skip quiet moves with a history this bad for each ply left.
-    hopeless_history = 2655 in 400..5000;
+    hopeless_history = 2445 in 400..5000;
     /// Skip quiet moves after this many moves, in sixteenths: always, and for each
     /// squared ply.
-    late_base = 117 in 16..256;
-    late_growth = 53 in 8..96;
+    late_base = 115 in 16..256;
+    late_growth = 61 in 8..96;
     /// Change the margin or the reduction when the evaluation has risen or not.
-    ahead_improving = 20 in 0..160;
-    ahead_slipped = 40 in 0..100;
-    reduce_falling = 752 in 0..1400;
+    ahead_improving = 29 in 0..160;
+    ahead_slipped = 52 in 0..100;
+    reduce_falling = 1091 in 0..1400;
     /// Skip moves that lose this much, times the depth or its square.
-    losing_capture = 100 in 30..250;
-    losing_quiet = 21 in 2..80;
+    losing_capture = 95 in 30..250;
+    losing_quiet = 27 in 2..80;
     /// Plies to take off late moves, in 1024ths.
-    reduce_base = 554 in 0..2048;
-    reduce_growth = 464 in 200..900;
-    reduce_wide = 846 in 0..2048;
-    reduce_refute = 1492 in 0..2500;
-    reduce_history = 189 in 20..350;
-    reduce_unsure = 10 in 0..60;
-    reduce_capture_first = 818 in 0..2048;
+    reduce_base = 512 in 0..2048;
+    reduce_growth = 415 in 200..900;
+    reduce_wide = 662 in 0..2048;
+    reduce_refute = 1601 in 0..2500;
+    reduce_history = 172 in 20..350;
+    reduce_unsure = 16 in 0..60;
+    reduce_capture_first = 807 in 0..2048;
     /// Look a ply deeper after a reduced move that beat the best by more than the
     /// first, and a ply less deeply if by less than the second.
-    deeper_after = 64 in 10..150;
-    shallower_below = 23 in 0..40;
+    deeper_after = 80 in 10..150;
+    shallower_below = 26 in 0..40;
     /// Look a ply less deeply after a reduction if both evaluations add up to this.
-    hindsight_less = 215 in 40..350;
+    hindsight_less = 134 in 40..350;
     /// Try captures against a bound this much higher.
-    high_capture = 309 in 80..400;
+    high_capture = 323 in 80..400;
     /// Skip captures that win nothing when further behind than this.
-    capture_hope = 283 in 50..500;
+    capture_hope = 310 in 50..500;
     /// How much worse all others must be to look deeper after a move, in 64ths
     /// for each ply left, and how much more to look deeper still.
-    singular_margin = 123 in 16..192;
-    singular_twice = 18 in 2..100;
+    singular_margin = 120 in 16..192;
+    singular_twice = 13 in 2..100;
     /// A move that beats the bound by this much counts as found a ply deeper.
-    clear_win = 36 in 10..200;
+    clear_win = 27 in 10..200;
     /// History for each squared ply, up to a limit.
-    reward = 115 in 4..128;
-    reward_limit = 4355 in 500..6000;
-    penalty = 91 in 4..128;
-    penalty_limit = 1786 in 500..6000;
+    reward = 112 in 4..128;
+    reward_limit = 4519 in 500..6000;
+    penalty = 94 in 4..128;
+    penalty_limit = 1402 in 500..6000;
     /// Half the first window around the last score.
-    window = 31 in 6..80;
+    window = 33 in 6..80;
     /// How far to trust corrections of the evaluation, in 128ths, and how fast
     /// to learn them, in 1024ths.
-    correction_weight = 111 in 20..160;
-    correction_rate = 68 in 30..350;
+    correction_weight = 104 in 20..160;
+    correction_rate = 62 in 30..350;
 }
