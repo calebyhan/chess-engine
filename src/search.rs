@@ -87,7 +87,8 @@ pub struct SearchResult {
 }
 
 /// Like `search`, with `threads` threads working on the same position. The
-/// helpers only fill the shared table, which lets the first thread go deeper.
+/// helpers fill the shared table, which lets the first thread go deeper, and have a say
+/// in which move is played.
 pub fn search_threads(
     threads: usize,
     game: Game,
@@ -102,10 +103,11 @@ pub fn search_threads(
     }
     let finished = AtomicBool::new(false);
     std::thread::scope(|scope| {
+        let mut helpers = Vec::with_capacity(threads - 1);
         for _ in 1..threads {
             let game = game.clone();
             let finished = &finished;
-            std::thread::Builder::new()
+            let helper = std::thread::Builder::new()
                 .name("helper".into())
                 .stack_size(STACK_BYTES)
                 .spawn_scoped(scope, move || {
@@ -115,14 +117,48 @@ pub fn search_threads(
                         budget: Budget::default(),
                         ..limits
                     };
-                    search(game, limits, table, start, finished, &mut |_| {});
+                    search(game, limits, table, start, finished, &mut |_| {})
                 })
                 .expect("could not start a helper thread");
+            helpers.push(helper);
         }
-        let result = search(game, limits, table, start, stop, report);
+        let first = search(game, limits, table, start, stop, report);
         finished.store(true, Ordering::Relaxed);
-        result
+        let mut results = vec![first];
+        results.extend(
+            helpers
+                .into_iter()
+                .map(|h| h.join().expect("a helper failed")),
+        );
+        let nodes = results[0].nodes;
+        SearchResult {
+            nodes,
+            ..elect(results)
+        }
     })
+}
+
+/// The result to play by, of those of all threads, the first thread's first. Each votes
+/// for its move, with more weight the deeper it searched and the better its score.
+fn elect(results: Vec<SearchResult>) -> SearchResult {
+    // A mate needs no vote.
+    if results[0].score.abs() >= MATE_BOUND {
+        return results.into_iter().next().expect("the first thread's");
+    }
+    let lowest = results.iter().map(|r| r.score).min().unwrap_or(0);
+    let weight = |r: &SearchResult| i64::from(r.score - lowest + 15) * i64::from(r.depth);
+    let votes =
+        |m: Option<Move>| -> i64 { results.iter().filter(|r| r.best == m).map(weight).sum() };
+    let mut chosen = 0;
+    for (i, r) in results.iter().enumerate().skip(1) {
+        let (new, old) = (votes(r.best), votes(results[chosen].best));
+        // Of those with the same move, the one that searched most.
+        let same = r.best == results[chosen].best && weight(r) > weight(&results[chosen]);
+        if new > old || same {
+            chosen = i;
+        }
+    }
+    results.into_iter().nth(chosen).expect("one of them")
 }
 
 /// Searches until a limit is reached or `stop` is set. Time counts from `start`.
