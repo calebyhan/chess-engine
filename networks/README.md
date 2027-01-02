@@ -385,7 +385,7 @@ without pairs that say the same twice, and on more data.
 
 ## attacks-768-long and attacks-512 (2027-01-01)
 
-`attacks-768-long` is in the engine since `ec07134`. `attacks-512` is not.
+`attacks-768-long` was in the engine from `ec07134` until `attacks-768-y` below took its place. `attacks-512` never was.
 
 - SHA-256 after `arrange` with part 0 of task 50 of run `14336014`:
   - `attacks-768-long`: `0a7118e0a55bc4a8accb827e3d3700113faf235ccac27d11899ac0cad3529cdb`,
@@ -405,3 +405,23 @@ without pairs that say the same twice, and on more data.
 | `15015046`, task 30 | 0.007476 | 0.007486 | 0.007611 |
 | `15050344`, task 30 | 0.005604 | 0.005557 | 0.005740 |
 | `15138108`, task 80 | 0.005972 | 0.005956 | 0.006133 |
+
+## attacks-768-y (2027-01-02)
+
+In the engine.
+
+- SHA-256 after `arrange` with part 0 of task 50 of run `14336014`:
+  `82d2d75b65157696d5f6f48aa05b66df7251f7242740eb53efec4290639cd3f8`
+- Shape: as `attacks-768`
+- Data: that of `full-x` and tasks 1 to 74 of run `15378882`, about 4.23 billion positions
+- Training: as `attacks-768-long`, 800 superbatches, 8.5 hours on Longleaf
+
+| Error on part 0 of | `attacks-768-long` | `attacks-768-y` |
+|---|---|---|
+| `14336014`, task 50 | 0.009638 | 0.009929 |
+| `14399703`, task 32 | 0.007757 | 0.007726 |
+| `14462366`, task 32 | 0.007701 | 0.007614 |
+| `15015046`, task 30 | 0.007486 | 0.007218 |
+| `15050344`, task 30 | 0.005557 | 0.005334 |
+| `15138108`, task 80 | 0.005956 | 0.005685 |
+| `15378882`, task 75 | 0.005987 | 0.005642 |
