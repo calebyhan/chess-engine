@@ -103,6 +103,19 @@ per move: 15,000, 1,658 / 1,055 / 12,287, +14.0 ± 2.2, all games played without
 lost on time. The engine now lets its clock run lower: at 5 s plus 50 ms it fell below 0.15 s in 17% of the
 games, before in 3%. At 20 s plus 200 ms it never did.
 
+### Eight threads against one (2027-01-02)
+
+The engine at `ec07134` against itself, 5 s plus 50 ms, 128 MB hash for each side, unbalanced openings, 2,000 games played
+without stopping early. Each game had 8 whole cores.
+
+| Threads | Games, wins / losses / draws, Elo |
+|---|---|
+| 8 against 1 | 2,000, 974 / 82 / 944, +166.7 ± 7.6 |
+
+With 8 threads it searched about 7.7 times as many positions a second and 2 plies deeper. Against other engines and in
+slower games the gain should be smaller. Every thread was kept on a core of its own, because otherwise Linux often put
+several on one, and 8 threads then reached only 2 to 6 times the speed.
+
 ### A network that sees attacks (2027-01-01)
 
 The network now also sees which piece attacks or defends which, as most of the strongest engines' networks do. In December
