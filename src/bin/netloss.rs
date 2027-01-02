@@ -14,7 +14,7 @@ use std::process::ExitCode;
 /// Centipawns that the trainer takes as 1.0 before the sigmoid.
 const SCALE: f64 = 400.0;
 /// How far the trainer's target leans towards the game's result.
-const RESULT_SHARE: f64 = 0.3;
+const RESULT_SHARE: f64 = 0.0;
 
 fn run(paths: &[String]) -> Result<(), String> {
     let sigmoid = |score: f64| 1.0 / (1.0 + (-score / SCALE).exp());
