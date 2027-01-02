@@ -249,6 +249,27 @@ differences more clearly. `a39d848` against `e4018e4`, 15,000 games with each:
 So matches use them from here on. Their Elo is about twice as large for the same change, and not comparable
 with that of earlier matches.
 
+### Rating under conditions close to CCRL Blitz (2027-01-02)
+
+`c1379fc` (bench 511575), with the network that sees attacks, against the same opponents in the same way,
+400 games each, and with the same ratings as on 2026-12-31.
+
+| Opponent | CCRL Blitz | Wins / losses / draws | Elo | Implied rating | On 2026-12-31 |
+|---|---|---|---|---|---|
+| Halogen 16.0.0 | 3723 | 6 / 78 / 316 | -63.2 ± 14.8 | 3660 | 3627 |
+| Renegade 1.3.0 | 3695 | 7 / 61 / 332 | -47.2 ± 13.5 | 3648 | 3606 |
+| Avalanche 5.0.0 | 3663 | 21 / 37 / 342 | -13.9 ± 12.9 | 3649 | 3631 |
+| StockDory 0.4 | 3614 | 59 / 9 / 332 | +43.7 ± 13.6 | 3658 | 3634 |
+| Black Marlin 9.0 | 3590 | 101 / 15 / 284 | +75.9 ± 17.6 | 3666 | 3635 |
+| akimbo 1.0.0 | 3569 | 105 / 9 / 286 | +85.0 ± 17.2 | 3654 | 3637 |
+| pawn 4.0 | 3555 | 132 / 12 / 256 | +107.5 ± 19.5 | 3663 | 3625 |
+| Patricia 5.0 | 3541 | 145 / 17 / 238 | +115.2 ± 20.9 | 3656 | 3649 |
+| Sirius 9.0 | 3528 | 141 / 16 / 243 | +112.3 ± 20.5 | 3640 | 3639 |
+| Carp 3.0.1 | 3525 | 158 / 1 / 241 | +144.1 ± 19.9 | 3669 | 3643 |
+
+The average is **about 3656**, 23 more than two days before, with an error of about 6 from the
+spread between opponents. No game was lost on time or failed. This is an estimate, not a CCRL rating.
+
 ### Rating under conditions close to CCRL Blitz (2026-12-31)
 
 `df7fe8b` (bench 797614), after the two nights above, against the opponents of 2026-12-28 in the same way,
