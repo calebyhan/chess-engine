@@ -118,6 +118,7 @@ Against `4165a93`, with bounds [0, 5] and the unbalanced openings:
 | Change | Games, wins / losses / draws, Elo | Commit |
 |---|---|---|
 | All signals, tuned. About 6% fewer positions per second | 11,434, 2,817 / 2,642 / 5,975, +5.3 ± 3.5, LLR 3.43, accepted | `2e73879`, bench `397302` |
+| The same at 15 s plus 100 ms, a fixed 15,000 games | 15,000, 3,524 / 3,251 / 8,225, +6.3 ± 2.8 | `2e73879` |
 
 Tuning moved these most: learning from captures 64 to 288, credit for the change in evaluation 8 to 31, the move four plies
 before 32 to 73, and the correction by pawns 104 to 59.
