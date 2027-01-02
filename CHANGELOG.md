@@ -103,6 +103,19 @@ per move: 15,000, 1,658 / 1,055 / 12,287, +14.0 ± 2.2, all games played without
 lost on time. The engine now lets its clock run lower: at 5 s plus 50 ms it fell below 0.15 s in 17% of the
 games, before in 3%. At 20 s plus 200 ms it never did.
 
+### The same network from more games (2027-01-02)
+
+`attacks-768-y` has the shape of the network before it and was trained for as long, on 4.23 billion positions instead of 3.41.
+The new ones come from games of a stronger version. More about it in `networks/README.md`.
+
+| Change | Games, wins / losses / draws, Elo | Commit |
+|---|---|---|
+| `attacks-768-y`, against `6825068` | 4,590, 1,222 / 1,056 / 2,312, +12.6 ± 5.5, accepted | `5038425`, bench `450654` |
+
+Errors foretold this only in part. It was better on six of seven held-out parts, but 2.1% worse on 30,000 game positions
+with the score alone as the target, a measure that had been right about the seven decided matches before it between
+networks of one shape.
+
 ### More signals for the search, tuned together (2027-01-02)
 
 Several of these ideas had failed alone with weights that were guesses. This time all went in at once, each with a
