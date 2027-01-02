@@ -360,7 +360,7 @@ The matches are in `CHANGELOG.md`.
 
 ## attacks-768 and attacks-1024 (2027-01-01)
 
-`attacks-768` is in the engine. Both tell which piece attacks or defends which, as `pairs-1024` of December did, but
+`attacks-768` was in the engine from `80470ce` until `attacks-768-long` below took its place. Both tell which piece attacks or defends which, as `pairs-1024` of December did, but
 without pairs that say the same twice, and on more data.
 
 - SHA-256 after `arrange` with part 0 of task 50 of run `14336014`:
@@ -382,3 +382,26 @@ without pairs that say the same twice, and on more data.
 | `15015046`, task 30 | 0.007657 | 0.007476 | 0.007409 |
 | `15050344`, task 30 | 0.005799 | 0.005604 | 0.005560 |
 | `15138108`, task 80 | 0.006233 | 0.005972 | 0.005942 |
+
+## attacks-768-long and attacks-512 (2027-01-01)
+
+`attacks-768-long` is in the engine since `ec07134`. `attacks-512` is not.
+
+- SHA-256 after `arrange` with part 0 of task 50 of run `14336014`:
+  - `attacks-768-long`: `0a7118e0a55bc4a8accb827e3d3700113faf235ccac27d11899ac0cad3529cdb`,
+    `60296f8d41c4...` as trained
+  - `attacks-512`: `d2080787ce1d12c58feef06fe4491367e9078f72ce010e310b50104482a4e8fd`,
+    `fecb65f70b55...` as trained
+- Shape: as `attacks-768`, the second with 512 hidden values
+- Data: that of `full-x`
+- Training: `attacks-768-long` for 800 superbatches, with the learning rate falling over all of them, 5 h 2 min on an RTX
+  Pro 6000. `attacks-512` for 400, 3 h 11 min on an L40S. Otherwise as `attacks-768`
+
+| Error on part 0 of | `attacks-768` | `attacks-768-long` | `attacks-512` |
+|---|---|---|---|
+| `14336014`, task 50 | 0.009626 | 0.009638 | 0.009691 |
+| `14399703`, task 32 | 0.007771 | 0.007757 | 0.007884 |
+| `14462366`, task 32 | 0.007695 | 0.007701 | 0.007830 |
+| `15015046`, task 30 | 0.007476 | 0.007486 | 0.007611 |
+| `15050344`, task 30 | 0.005604 | 0.005557 | 0.005740 |
+| `15138108`, task 80 | 0.005972 | 0.005956 | 0.006133 |

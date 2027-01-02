@@ -127,6 +127,9 @@ overstate a gain.
 | 1,024 against 768 | 5 s plus 50 ms | 4,048, 940 / 1,068 / 2,040, -11.0 ± 5.9, LLR -3.74, rejected | |
 | 1,024 against 768 | 15 s plus 100 ms | 4,114, 943 / 1,037 / 2,134, -7.9 ± 5.6, LLR -2.96, rejected | |
 | 768, with 39 settings tuned for it over 230,255 pairs of games, against `9ba8fac` | 5 s plus 50 ms | 17,380, 4,095 / 3,919 / 9,366, +3.5 ± 2.7, LLR 3.01, accepted | `d67707e`, bench `433302` |
+| 512, against `9ba8fac` | 5 s plus 50 ms | 60,000, 14,766 / 14,540 / 30,694, +1.3 ± 1.5, LLR -0.29, undecided | |
+| 768, trained twice as long (`attacks-768-long`), against `9ba8fac` | 5 s plus 50 ms | 28,356, 7,064 / 6,832 / 14,460, +2.8 ± 2.2, LLR 3.07, accepted | |
+| The same with the tuned settings, against `66a1ca0` | 5 s plus 50 ms | 55,640, 14,134 / 13,782 / 27,724, +2.2 ± 1.6, LLR 3.22, accepted | `ec07134`, bench `511575` |
 
 In these games the network with 768 searches 90% as many positions a second as the one before it, the one with 1,024 83%.
 The network file is 46 MB. That is too much for the web app, which stays at `de4e157`.
