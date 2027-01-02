@@ -103,6 +103,35 @@ per move: 15,000, 1,658 / 1,055 / 12,287, +14.0 ± 2.2, all games played without
 lost on time. The engine now lets its clock run lower: at 5 s plus 50 ms it fell below 0.15 s in 17% of the
 games, before in 3%. At 20 s plus 200 ms it never did.
 
+### More signals for the search, tuned together (2027-01-02)
+
+Several of these ideas had failed alone with weights that were guesses. This time all went in at once, each with a
+weight of its own, and then all 50 settings were tuned together over 339,087 pairs of games:
+
+- histories of quiet moves for each pawn structure, and for the move four plies before
+- a history of captures, which can outweigh the value of what is taken
+- credit for a quiet move by how the evaluation changes, and for one that leaves no good answer
+- weights of their own for the three kinds of corrections of the evaluation
+
+Against `4165a93`, with bounds [0, 5] and the unbalanced openings:
+
+| Change | Games, wins / losses / draws, Elo | Commit |
+|---|---|---|
+| All signals, tuned. About 6% fewer positions per second | 11,434, 2,817 / 2,642 / 5,975, +5.3 ± 3.5, LLR 3.43, accepted | `2e73879`, bench `397302` |
+
+Tuning moved these most: learning from captures 64 to 288, credit for the change in evaluation 8 to 31, the move four plies
+before 32 to 73, and the correction by pawns 104 to 59.
+
+Tried beside it and not kept:
+
+| Change | Games, wins / losses / draws, Elo |
+|---|---|
+| A tiny network that learned from examples how much to reduce late moves (`4e53e36`), against the signals before tuning | 32,782, 7,762 / 7,523 / 17,497, +2.5 ± 2.0, LLR 3.04, accepted, but see the next two |
+| The same with the signals before tuning, against `4165a93` | 8,590, 1,982 / 2,076 / 4,532, -3.8 ± 3.9, LLR -3.41, rejected |
+| The same without the signals (`12b02e7`), against `4165a93` | 7,096, 1,564 / 1,664 / 3,868, -4.9 ± 4.3, LLR -3.44, rejected |
+| With 4 threads, all vote on the move (`2415fe6`) | 6,110, 1,334 / 1,419 / 3,357, -4.8 ± 4.4, LLR -3.05, rejected |
+| The same, and helpers search different depths and windows (`ea94670`) | 6,410, 1,420 / 1,517 / 3,473, -5.3 ± 4.4, LLR -3.36, rejected. The new version lost one game on time |
+
 ### Rating with eight threads (2027-01-02)
 
 `c1379fc` with 8 threads against eight engines with 8 threads, 200 games each, in the way of the ratings for one

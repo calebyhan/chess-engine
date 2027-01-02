@@ -31,7 +31,7 @@ needs `rustup component add llvm-tools`.
 
 Other commands:
 
-    chess-engine bench              search a fixed set of positions; prints 511575 nodes
+    chess-engine bench              search a fixed set of positions; prints 397302 nodes
     chess-engine perft 6            count the positions six moves deep
     cargo test --release            run all tests, in about a minute
 
