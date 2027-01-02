@@ -405,3 +405,15 @@ without pairs that say the same twice, and on more data.
 | `15015046`, task 30 | 0.007476 | 0.007486 | 0.007611 |
 | `15050344`, task 30 | 0.005604 | 0.005557 | 0.005740 |
 | `15138108`, task 80 | 0.005972 | 0.005956 | 0.006133 |
+
+## chance.bin (2027-01-02)
+
+Not an evaluation, but the tiny network behind the settings `learned_*` in `src/tune.rs`. It tells how likely a
+late move, once reduced, is to beat the bound at full depth after all.
+
+- SHA-256: `c55b9b4d0e9d154c1855b9344e833c798062f613c3bc47488ab7167825771513`
+- Shape: 15 inputs, 8 hidden values, one output, whole numbers
+- Data: 3,447,823 reduced moves at depth 4 or more, one in 128, from self-play of `99c2faf` at 60,000 nodes per move. Each
+  was searched again without the reduction, and 18,150 then beat the bound
+- On the last 15% of them, held out, it ranks a random move that beats the bound above one that does not in 92% of
+  cases, the formula for reductions in 71%

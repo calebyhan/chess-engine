@@ -85,6 +85,12 @@ parameters! {
     reduce_history = 172 in 20..350;
     reduce_unsure = 16 in 0..60;
     reduce_capture_first = 807 in 0..2048;
+    /// How much of the plies to take off is learned from examples, in 1024ths, 0 for
+    /// none. Then what that is at usual odds, in 1024ths of a ply, and how much less for
+    /// odds e times as high.
+    learned_share = 512 in 0..1024;
+    learned_base = 4681 in 2048..7168;
+    learned_slope = 600 in 0..1500;
     /// Look a ply deeper after a reduced move that beat the best by more than the
     /// first, and a ply less deeply if by less than the second.
     deeper_after = 80 in 10..150;

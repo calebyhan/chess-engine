@@ -349,14 +349,69 @@ struct Searcher<'a> {
     passed_at: Option<usize>,
 }
 
+/// Natural logarithms, times 128.
+static LN: LazyLock<[i32; 64]> =
+    LazyLock::new(|| std::array::from_fn(|n| ((n.max(1) as f64).ln() * 128.0) as i32));
+
 /// How much to take off the first search of the quiet move at `index`, in 1024ths
 /// of a ply. Grows slowly with depth and with how late the move comes.
 fn late_move_reduction(depth: u32, index: usize, wide_window: bool) -> i32 {
-    /// Natural logarithms, times 128.
-    static LN: LazyLock<[i32; 64]> =
-        LazyLock::new(|| std::array::from_fn(|n| ((n.max(1) as f64).ln() * 128.0) as i32));
     let product = LN[depth.min(63) as usize] * LN[index.min(63)] / 128;
     reduce_base() + product * reduce_growth() / 128 - i32::from(wide_window) * reduce_wide()
+}
+
+/// A tiny network that says how likely a reduced move is to beat the bound at full depth
+/// after all. Its inputs are whole numbers in 128ths, first those that are the same for
+/// all moves of a position, its weights are in 256ths.
+#[repr(C)]
+struct Chance {
+    position: [[i16; CHANCE_HIDDEN]; 9],
+    of_move: [[i16; CHANCE_HIDDEN]; 6],
+    bias: [i16; CHANCE_HIDDEN],
+    output: [i16; CHANCE_HIDDEN],
+    output_bias: i16,
+}
+
+/// Minus the average over the examples it learned from, in 1024ths.
+const USUAL_ODDS: i32 = 8_704;
+const CHANCE_HIDDEN: usize = 8;
+// SAFETY: any bytes are valid integers, and `transmute` checks the size.
+static CHANCE: Chance = unsafe { std::mem::transmute(*include_bytes!("../networks/chance.bin")) };
+
+impl Chance {
+    /// The part of the hidden layer that is the same for all moves of a position.
+    fn start(&self, inputs: [i32; 9]) -> [i32; CHANCE_HIDDEN] {
+        let mut hidden = self.bias.map(|w| i32::from(w) * 128);
+        add_inputs(&mut hidden, &inputs, &self.position);
+        hidden
+    }
+
+    /// The logarithm of the odds, in 1024ths.
+    #[inline]
+    fn finish(&self, mut hidden: [i32; CHANCE_HIDDEN], inputs: [i32; 6]) -> i32 {
+        add_inputs(&mut hidden, &inputs, &self.of_move);
+        let sum: i32 = hidden
+            .iter()
+            .zip(&self.output)
+            .map(|(&h, &w)| (h.max(0) >> 8) * i32::from(w))
+            .sum();
+        sum / 32 + i32::from(self.output_bias)
+    }
+}
+
+#[inline(always)]
+fn add_inputs(hidden: &mut [i32; CHANCE_HIDDEN], inputs: &[i32], weights: &[[i16; CHANCE_HIDDEN]]) {
+    for (&x, weights) in inputs.iter().zip(weights) {
+        for (h, &w) in hidden.iter_mut().zip(weights) {
+            *h += x * i32::from(w);
+        }
+    }
+}
+
+/// `value` as an input of `CHANCE`, where `one` counts as 1, up to 3 either way.
+#[inline(always)]
+fn scaled(value: i32, one: i32) -> i32 {
+    (value.clamp(-3 * one, 3 * one) * 128) / one
 }
 
 /// The first of the highest ranks from `start` on.
@@ -907,6 +962,8 @@ impl Searcher<'_> {
         let mut best = -INFINITY;
         let mut best_move = None;
         let mut quiet_rank = 0;
+        // Worked out for the first move that asks for its chance.
+        let mut chance = None;
         for i in 0..moves.len() {
             // Most nodes need only the first few moves in order.
             let next = best_index(&ranks[..moves.len()], i);
@@ -990,6 +1047,43 @@ impl Searcher<'_> {
                             + i32::from(capture_first && !is_forcing(m)) * reduce_capture_first()
                             // Where the evaluation is often wrong, look closer.
                             - unsure * reduce_unsure();
+                        let take = if depth >= 4 && learned_share() != 0 {
+                            let yes = |x: bool| 128 * i32::from(x);
+                            let hidden = *chance.get_or_insert_with(|| {
+                                let known = entry.map_or(0, |e| e.depth as i32);
+                                CHANCE.start([
+                                    LN[depth.min(63) as usize],
+                                    yes(beta - original_alpha > 1),
+                                    yes(refute),
+                                    yes(improving),
+                                    yes(capture_first),
+                                    scaled(unsure, 32),
+                                    128 * known / depth as i32,
+                                    yes(entry.is_none()),
+                                    4 * self.game.position().occupied().count() as i32,
+                                ])
+                            });
+                            // The next search asks for this evaluation too, and remembers it.
+                            let after = -self.evaluate(ply + 1);
+                            let now = self.evals[ply].unwrap_or(alpha);
+                            let odds = CHANCE.finish(
+                                hidden,
+                                [
+                                    LN[i.min(63)],
+                                    scaled(quiet_rank, 8192),
+                                    yes(losing),
+                                    scaled(now - alpha, 200),
+                                    scaled(after - alpha, 200),
+                                    yes(self.killers[ply].contains(&Some(m))),
+                                ],
+                            );
+                            let learned = learned_base()
+                                - (odds.clamp(-16 << 10, 2 << 10) + USUAL_ODDS) * learned_slope()
+                                    / 1024;
+                            (take * (1024 - learned_share()) + learned * learned_share()) / 1024
+                        } else {
+                            take
+                        };
                         (take / 1024).clamp(0, depth as i32 - 2) as u32
                     }
                 } else {
