@@ -161,6 +161,8 @@ pub fn search(
         memory: table.take_memory().unwrap_or_else(Memory::new),
         played: [None; MAX_PLY + 2],
         attacked: [Bitboard(0); MAX_PLY + 1],
+        pawns: [0; MAX_PLY + 1],
+        quiet_played: [None; MAX_PLY + 2],
         evals: [None; MAX_PLY],
         excluded: [None; MAX_PLY + 1],
         passed_at: None,
@@ -266,9 +268,13 @@ pub struct Memory {
     /// How often each quiet move has caused a cutoff, by side, from, whether
     /// the opponent attacks that square, to, and whether it attacks that.
     history: Box<[[[i32; 128]; 128]; 2]>,
-    /// The same for a quiet move as an answer to the moves one and two plies
+    /// The same for a quiet move as an answer to the moves one, two and four plies
     /// before it. Each move is known by its piece and target square.
-    replies: Box<[Replies; 2]>,
+    replies: Box<[Replies; 3]>,
+    /// The same for a quiet move while the pawns stand as they do.
+    with_pawns: Box<[[i16; PIECE_SQUARES]; PAWNS]>,
+    /// The same for a capture or promotion, by what it takes.
+    captures: Box<[[i16; 8]; PIECE_SQUARES]>,
     /// How far search results have been from the evaluation, by side to move and
     /// a feature of the position: its pawns, then each side's other pieces.
     corrections: Box<[[[i16; CORRECTIONS]; 3]; 2]>,
@@ -280,17 +286,24 @@ pub struct Memory {
 }
 
 const EVALS: usize = 1 << 16;
+/// Sets of pawns told apart by `with_pawns`.
+const PAWNS: usize = 1 << 10;
 
 impl Memory {
     fn new() -> Memory {
         // The replies are too large for the stack.
-        let replies = vec![[[0; PIECE_SQUARES]; PIECE_SQUARES]; 2]
+        let replies = vec![[[0; PIECE_SQUARES]; PIECE_SQUARES]; 3]
             .into_boxed_slice()
             .try_into()
-            .expect("two tables");
+            .expect("three tables");
         Memory {
             history: Box::new([[[0; 128]; 128]; 2]),
             replies,
+            with_pawns: vec![[0; PIECE_SQUARES]; PAWNS]
+                .into_boxed_slice()
+                .try_into()
+                .expect("as many as asked for"),
+            captures: Box::new([[0; 8]; PIECE_SQUARES]),
             corrections: vec![[[0; CORRECTIONS]; 3]; 2]
                 .into_boxed_slice()
                 .try_into()
@@ -339,6 +352,10 @@ struct Searcher<'a> {
     played: [Option<usize>; MAX_PLY + 2],
     /// The squares that the opponent attacks at each ply.
     attacked: [Bitboard; MAX_PLY + 1],
+    /// Where the pawns at each ply are kept in `with_pawns`.
+    pawns: [usize; MAX_PLY + 1],
+    /// Where the move made at each ply is kept in `history`, if it is quiet.
+    quiet_played: [Option<(usize, usize)>; MAX_PLY + 2],
     /// The evaluation at each ply, or None in check.
     evals: [Option<i32>; MAX_PLY],
     /// The move left out at each ply while looking for an alternative to it.
@@ -357,6 +374,12 @@ fn late_move_reduction(depth: u32, index: usize, wide_window: bool) -> i32 {
         LazyLock::new(|| std::array::from_fn(|n| ((n.max(1) as f64).ln() * 128.0) as i32));
     let product = LN[depth.min(63) as usize] * LN[index.min(63)] / 128;
     reduce_base() + product * reduce_growth() / 128 - i32::from(wide_window) * reduce_wide()
+}
+
+/// Moves a history towards `HISTORY_LIMIT` or its negative.
+#[inline(always)]
+fn learn(h: &mut i16, bonus: i32) {
+    *h += (bonus - i32::from(*h) * bonus.abs() / HISTORY_LIMIT) as i16;
 }
 
 /// The first of the highest ranks from `start` on.
@@ -427,12 +450,13 @@ impl Searcher<'_> {
             .correction_keys()
             .into_iter()
             .zip(&self.memory.corrections[side])
-            .map(|(key, table)| i32::from(table[key]))
+            .zip([correct_pawns(), correct_pieces(), correct_pieces()])
+            .map(|((key, table), weight)| i32::from(table[key]) * weight)
             .sum();
         let line = self
             .last_two_moves(ply)
             .map_or(0, |(a, b)| i32::from(self.memory.line_corrections[a][b]));
-        let correction = (sum + line) * correction_weight() / (128 * CORRECTION_UNIT);
+        let correction = (sum + line * correct_line()) / (128 * CORRECTION_UNIT);
         (eval, correction)
     }
 
@@ -551,7 +575,7 @@ impl Searcher<'_> {
         if Some(m) == first {
             2_000_000
         } else if is_forcing(m) {
-            CAPTURE + self.capture_rank(m) as i32
+            CAPTURE + self.capture_order(m)
         } else if self.killers[ply][0] == Some(m) {
             KILLER + 1
         } else if self.killers[ply][1] == Some(m) {
@@ -569,12 +593,17 @@ impl Searcher<'_> {
         (pos.side_to_move().index() * 6 + piece) * 64 + m.to().index()
     }
 
-    /// The moves one and two plies before `ply`, with the table for each.
+    /// The moves one, two and four plies before `ply`, with the table for each.
     #[inline(always)]
     fn earlier_moves(&self, ply: usize) -> impl Iterator<Item = (usize, usize)> + use<> {
-        let one = if ply >= 1 { self.played[ply - 1] } else { None };
-        let two = if ply >= 2 { self.played[ply - 2] } else { None };
-        [one, two]
+        let before = |plies: usize| {
+            if ply >= plies {
+                self.played[ply - plies]
+            } else {
+                None
+            }
+        };
+        [before(1), before(2), before(4)]
             .into_iter()
             .enumerate()
             .filter_map(|(table, played)| Some((table, played?)))
@@ -588,30 +617,77 @@ impl Searcher<'_> {
         (index(m.from()), index(m.to()))
     }
 
-    /// How well a quiet move has done before, here and as an answer.
+    /// How well a quiet move has done before, here, as an answer and with these pawns.
     #[inline]
     fn quiet_history(&self, m: Move, ply: usize) -> i32 {
         let side = self.game.position().side_to_move().index();
         let own = self.piece_square(m);
         let (from, to) = self.history_squares(m, ply);
-        self.memory.history[side][from][to]
-            + self
-                .earlier_moves(ply)
-                .map(|(table, played)| i32::from(self.memory.replies[table][played][own]))
-                .sum::<i32>()
+        let weights = [history_answer(), history_follow(), history_earlier()];
+        let replies: i32 = self
+            .earlier_moves(ply)
+            .map(|(table, played)| {
+                i32::from(self.memory.replies[table][played][own]) * weights[table]
+            })
+            .sum();
+        let with_pawns = i32::from(self.memory.with_pawns[self.pawns[ply]][own]);
+        (self.memory.history[side][from][to] * history_plain()
+            + replies
+            + with_pawns * history_pawns())
+            / 128
     }
 
     /// Moves a quiet move's history towards `HISTORY_LIMIT` or its negative.
     /// The closer it already is, the less it moves.
     fn adjust_history(&mut self, m: Move, bonus: i32, ply: usize) {
         let side = self.game.position().side_to_move().index();
-        let (from, to) = self.history_squares(m, ply);
+        let squares = self.history_squares(m, ply);
+        self.adjust_history_at(side, squares, self.piece_square(m), bonus, ply);
+    }
+
+    fn adjust_history_at(
+        &mut self,
+        side: usize,
+        (from, to): (usize, usize),
+        own: usize,
+        bonus: i32,
+        ply: usize,
+    ) {
         let h = &mut self.memory.history[side][from][to];
         *h += bonus - *h * bonus.abs() / HISTORY_LIMIT;
-        let own = self.piece_square(m);
         for (table, played) in self.earlier_moves(ply) {
-            let h = &mut self.memory.replies[table][played][own];
-            *h += (bonus - i32::from(*h) * bonus.abs() / HISTORY_LIMIT) as i16;
+            learn(&mut self.memory.replies[table][played][own], bonus);
+        }
+        learn(&mut self.memory.with_pawns[self.pawns[ply]][own], bonus);
+    }
+
+    /// What a capture or promotion takes, as an index into `captures`.
+    #[inline(always)]
+    fn taken(&self, m: Move) -> usize {
+        let victim = self.game.position().piece_on(m.to());
+        victim.map_or(usize::from(m.is_capture()), |p| p.index() + 1)
+    }
+
+    /// Order of captures: by rank, and by how they have done before.
+    #[inline(always)]
+    fn capture_order(&self, m: Move) -> i32 {
+        let learned = i32::from(self.memory.captures[self.piece_square(m)][self.taken(m)]);
+        self.capture_rank(m) as i32 * 128 + learned * capture_learned() / 1024
+    }
+
+    /// Learns which of the captures in `tried` did well: `best`, if it is one, and no other.
+    fn reward_captures(&mut self, best: Move, tried: &[Move], depth: u32) {
+        let square = (depth * depth) as i32;
+        let mut adjust = |m: Move, bonus| {
+            let (own, taken) = (self.piece_square(m), self.taken(m));
+            learn(&mut self.memory.captures[own][taken], bonus);
+        };
+        if is_forcing(best) {
+            adjust(best, (square * reward()).min(reward_limit()));
+        }
+        let penalty = (square * penalty()).min(penalty_limit());
+        for &m in tried.iter().filter(|&&m| is_forcing(m)) {
+            adjust(m, -penalty);
         }
     }
 
@@ -724,6 +800,19 @@ impl Searcher<'_> {
             unsure = correction.abs();
             Some(eval + correction)
         };
+        // A quiet move that changed the evaluation more than expected says so at once.
+        if ply >= 1
+            && !self.limits.full_width
+            && excluded.is_none()
+            && let Some((from, to)) = self.quiet_played[ply - 1]
+            && let Some(now) = self.evals[ply]
+            && let Some(before) = self.evals[ply - 1]
+        {
+            let gain =
+                (-(now + before) * credit_gain() / 16).clamp(-credit_limit(), credit_limit());
+            let h = &mut self.memory.history[side.index() ^ 1][from][to];
+            *h += gain - *h * gain.abs() / HISTORY_LIMIT;
+        }
         let improving = match self.evals[ply] {
             Some(now) if ply >= 2 => self.evals[ply - 2].is_some_and(|before| now > before),
             _ => false,
@@ -783,6 +872,7 @@ impl Searcher<'_> {
             let take = null_move_base() + depth as i32 * null_move_depth() + ahead;
             let reduced = depth.saturating_sub((take / 1024) as u32);
             self.played[ply] = None;
+            self.quiet_played[ply] = None;
             let undo = self.game.make_null();
             self.passed_at = Some(ply + 1);
             let score = -self.negamax(-beta, -beta + 1, reduced, ply + 1, !refute);
@@ -813,6 +903,7 @@ impl Searcher<'_> {
                     continue;
                 }
                 self.played[ply] = Some(self.piece_square(m));
+                self.quiet_played[ply] = None;
                 let undo = self.make(m);
                 let mut score = -self.quiesce(-high, 1 - high, ply + 1);
                 if score >= high && !self.aborted {
@@ -877,6 +968,7 @@ impl Searcher<'_> {
             return self.no_moves_score(ply);
         }
         self.attacked[ply] = self.game.position().attacked_by(side.flip());
+        self.pawns[ply] = self.correction_keys()[0] % PAWNS;
         // Checked after mate, which takes priority over the fifty-move rule.
         if ply > 0 && self.game.position().halfmove_clock() >= 100 {
             return 0;
@@ -944,6 +1036,7 @@ impl Searcher<'_> {
                 continue;
             }
             self.played[ply] = Some(self.piece_square(m));
+            self.quiet_played[ply] = (!is_forcing(m)).then(|| self.history_squares(m, ply));
             // Captures that lose material are as doubtful as quiet moves.
             let losing =
                 reduce && i >= 3 && is_forcing(m) && exchange_below(self.game.position(), m, 0);
@@ -1032,10 +1125,22 @@ impl Searcher<'_> {
                             let clear = u32::from(best > beta + clear_win());
                             self.reward_quiet(m, &moves[..i], depth + clear, ply);
                         }
+                        self.reward_captures(m, &moves[..i], depth);
                         break;
                     }
                 }
             }
+        }
+        // Nothing here answers the opponent's last move, so it was a good one.
+        if best <= original_alpha
+            && ply >= 1
+            && excluded.is_none()
+            && !self.limits.full_width
+            && let (Some(squares), Some(own)) = (self.quiet_played[ply - 1], self.played[ply - 1])
+        {
+            let square = (depth * depth) as i32;
+            let bonus = (square * reward()).min(reward_limit()) * reward_unanswered() / 1024;
+            self.adjust_history_at(side.index() ^ 1, squares, own, bonus, ply - 1);
         }
         if excluded.is_some() {
             // No other move is as bad as can be.
@@ -1154,7 +1259,7 @@ impl Searcher<'_> {
                 forcing += 1;
             }
         }
-        moves[..forcing].sort_unstable_by_key(|&m| Reverse(self.capture_rank(m)));
+        moves[..forcing].sort_unstable_by_key(|&m| Reverse(self.capture_order(m)));
         if let Some(known) = entry.and_then(|e| e.best)
             && let Some(at) = moves.iter().position(|&m| m == known)
         {

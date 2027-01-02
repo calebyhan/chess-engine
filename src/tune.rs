@@ -108,8 +108,25 @@ parameters! {
     penalty_limit = 1402 in 500..6000;
     /// Half the first window around the last score.
     window = 33 in 6..80;
-    /// How far to trust corrections of the evaluation, in 128ths, and how fast
-    /// to learn them, in 1024ths.
-    correction_weight = 104 in 20..160;
+    /// The share of a reward for a quiet move that leaves no good answer, in 1024ths.
+    reward_unanswered = 300 in 0..1024;
+    /// History for each centipawn that a quiet move changes the evaluation, in
+    /// sixteenths, up to a limit.
+    credit_gain = 8 in 0..128;
+    credit_limit = 150 in 0..1500;
+    /// How much each history counts, in 128ths: by squares, as an answer to the last
+    /// move, after the own last move, after the one before that, and with these pawns.
+    history_plain = 128 in 32..256;
+    history_answer = 128 in 32..256;
+    history_follow = 128 in 32..256;
+    history_earlier = 32 in 0..192;
+    history_pawns = 48 in 0..192;
+    /// The same for captures, in 1024ths. At 64 it can outweigh one kind of victim.
+    capture_learned = 64 in 0..512;
+    /// How far to trust corrections of the evaluation, in 128ths, by what they go by,
+    /// and how fast to learn them, in 1024ths.
+    correct_pawns = 104 in 20..200;
+    correct_pieces = 104 in 20..200;
+    correct_line = 104 in 20..200;
     correction_rate = 62 in 30..350;
 }
