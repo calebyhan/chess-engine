@@ -1,10 +1,14 @@
 //! Plays the engine against itself at a fixed number of nodes per move and
 //! writes the quiet positions, with score and game result, for training.
 //!
-//! Usage: datagen <folder> <hours> <threads> <seed> [nodes] [handicap]
+//! Usage: datagen <folder> <hours> <threads> <seed> [nodes] [handicap] [inside]
 //!
 //! In `handicap` percent of the games, 0 unless given, one side lacks a piece or two
 //! from the start. Otherwise large leads with most pawns left hardly ever occur.
+//!
+//! After every move of a game up to `inside` positions, 0 unless given, are taken from
+//! inside the search that chose it, and each gets a search of its own. They are what the
+//! network is asked about when it plays, and far less even than those of games.
 //!
 //! Each thread appends whole games to its own file, so stopping early loses
 //! nothing but the games in progress. A run is refused if its folder exists.
@@ -12,7 +16,7 @@
 use chess_engine::data::{GameResult, RECORD_BYTES, pack, set_result};
 use chess_engine::game::{Game, Outcome};
 use chess_engine::position::Position;
-use chess_engine::search::{Limits, MATE_BOUND, STACK_BYTES, search};
+use chess_engine::search::{Limits, MATE_BOUND, STACK_BYTES, SearchResult, search};
 use chess_engine::table::Table;
 use chess_engine::types::Color;
 use std::fs::{self, File};
@@ -24,6 +28,10 @@ use std::time::{Duration, Instant};
 
 const DEFAULT_NODES: u64 = 5_000;
 const TABLE_MEGABYTES: usize = 4;
+/// For the searches of positions from inside another search.
+const INSIDE_MEGABYTES: usize = 1;
+/// Centipawns that the trainer takes as 1.0 before the sigmoid.
+const SCALE: f64 = 400.0;
 /// Random plies at the start of a game, plus one half of the time.
 const OPENING_PLIES: u64 = 8;
 /// Openings that are already this lopsided teach little.
@@ -100,13 +108,61 @@ fn opening(random: &mut Random) -> Game {
     }
 }
 
+/// Whether the network should learn from a position with this search result. It judges
+/// quiet positions. In the others the score depends on the move about to be played.
+fn teaches(pos: &Position, found: &SearchResult) -> bool {
+    found.best.is_some_and(|m| {
+        pos.checkers().is_empty()
+            && !m.is_capture()
+            && m.promotion().is_none()
+            && found.score.abs() < MATE_BOUND
+    })
+}
+
+/// Searches positions from inside another search. No game was played from them, so the
+/// result is drawn at random: a win as often as the score promises, or else a loss. On
+/// average the trainer then aims at the score alone.
+fn look_inside(
+    positions: &[Position],
+    count: u64,
+    limits: Limits,
+    table: &mut Table,
+    random: &mut Random,
+    records: &mut Vec<[u8; RECORD_BYTES]>,
+) {
+    let stop = AtomicBool::new(false);
+    for _ in 0..count.min(positions.len() as u64) {
+        let pos = &positions[(random.next() % positions.len() as u64) as usize];
+        if pos.legal_moves().is_empty() {
+            continue;
+        }
+        table.start_search();
+        let game = Game::new(pos.clone());
+        let found = search(game, limits, table, Instant::now(), &stop, &mut |_| {});
+        if teaches(pos, &found) {
+            let mut record = pack(pos, found.score as i16);
+            let hope = 1.0 / (1.0 + (-f64::from(found.score) / SCALE).exp());
+            let won = ((random.next() >> 11) as f64) < hope * (1u64 << 53) as f64;
+            let result = if won {
+                GameResult::Win
+            } else {
+                GameResult::Loss
+            };
+            set_result(&mut record, result);
+            records.push(record);
+        }
+    }
+}
+
 /// Plays one game. Returns its quiet positions and White's result, or nothing
 /// if the opening was lopsided or the game too long.
 fn play(
     random: &mut Random,
     nodes: u64,
     handicaps: u64,
+    inside: u64,
     table: &mut Table,
+    inside_table: &mut Table,
 ) -> Option<(Vec<[u8; RECORD_BYTES]>, GameResult)> {
     let mut game = opening(random);
     // Drawing no number without handicaps keeps the games of a seed the same.
@@ -115,11 +171,18 @@ fn play(
         game = Game::new(handicap(game.position(), random)?);
     }
     table.clear();
+    inside_table.clear();
     let limits = Limits {
         nodes: Some(nodes),
         ..Limits::default()
     };
+    // About 30 to choose from after each search.
+    let noting = Limits {
+        note: if inside == 0 { 0 } else { (nodes / 50).max(1) },
+        ..limits
+    };
     let stop = AtomicBool::new(false);
+    let mut extra = Vec::new();
     let mut records = Vec::with_capacity(256);
     let mut won = (Color::White, 0);
     for ply in 0..MAX_PLIES {
@@ -144,13 +207,14 @@ fn play(
                 Some(Color::White) => GameResult::Win,
                 Some(Color::Black) => GameResult::Loss,
             };
-            return Some((records.into_iter().map(|r| r.1).collect(), white));
+            extra.extend(records.into_iter().map(|r| r.1));
+            return Some((extra, white));
         }
 
         table.start_search();
         let found = search(
             game.clone(),
-            limits,
+            noting,
             table,
             Instant::now(),
             &stop,
@@ -166,25 +230,41 @@ fn play(
             true => (ahead, 1),
             false => (ahead, 0),
         };
-        // The network judges quiet positions. In the others the score depends
-        // on the move about to be played.
-        let quiet = game.position().checkers().is_empty()
-            && !m.is_capture()
-            && m.promotion().is_none()
-            && found.score.abs() < MATE_BOUND;
-        if quiet {
+        if teaches(game.position(), &found) {
             records.push((side, pack(game.position(), found.score as i16)));
         }
+        look_inside(
+            &found.noted,
+            inside,
+            limits,
+            inside_table,
+            random,
+            &mut extra,
+        );
         let _ = game.make(m);
     }
     None
 }
 
-fn work(file: &mut File, seed: u64, nodes: u64, handicaps: u64, end: Instant, totals: &Totals) {
+fn work(
+    file: &mut File,
+    seed: u64,
+    (nodes, handicaps, inside): (u64, u64, u64),
+    end: Instant,
+    totals: &Totals,
+) {
     let mut table = Table::new(TABLE_MEGABYTES);
+    let mut inside_table = Table::new(INSIDE_MEGABYTES);
     let mut random = Random(seed);
     while Instant::now() < end {
-        let Some((records, white)) = play(&mut random, nodes, handicaps, &mut table) else {
+        let Some((records, white)) = play(
+            &mut random,
+            nodes,
+            handicaps,
+            inside,
+            &mut table,
+            &mut inside_table,
+        ) else {
             continue;
         };
         file.write_all(records.as_flattened())
@@ -198,7 +278,8 @@ fn work(file: &mut File, seed: u64, nodes: u64, handicaps: u64, end: Instant, to
 }
 
 fn run(args: &[String]) -> Result<(), String> {
-    const USAGE: &str = "Usage: datagen <folder> <hours> <threads> <seed> [nodes] [handicap]";
+    const USAGE: &str =
+        "Usage: datagen <folder> <hours> <threads> <seed> [nodes] [handicap] [inside]";
     let [folder, hours, threads, seed, rest @ ..] = args else {
         return Err(USAGE.into());
     };
@@ -206,12 +287,14 @@ fn run(args: &[String]) -> Result<(), String> {
     let hours: f64 = hours.parse().map_err(|_| USAGE)?;
     let threads: u64 = threads.parse().map_err(|_| USAGE)?;
     let seed: u64 = seed.parse().map_err(|_| USAGE)?;
-    let (nodes, handicaps) = match rest {
-        [] => (DEFAULT_NODES, 0),
-        [n] => (n.parse().map_err(|_| USAGE)?, 0),
-        [n, h] => (n.parse().map_err(|_| USAGE)?, h.parse().map_err(|_| USAGE)?),
-        _ => return Err(USAGE.into()),
+    let number = |n: usize, default: u64| match rest.get(n) {
+        Some(text) => text.parse().map_err(|_| USAGE),
+        None => Ok(default),
     };
+    if rest.len() > 3 {
+        return Err(USAGE.into());
+    }
+    let (nodes, handicaps, inside) = (number(0, DEFAULT_NODES)?, number(1, 0)?, number(2, 0)?);
     if let Some(parent) = folder.parent() {
         fs::create_dir_all(parent).map_err(|e| e.to_string())?;
     }
@@ -221,6 +304,7 @@ fn run(args: &[String]) -> Result<(), String> {
         "bench {}\nnodes per move {nodes}\nthreads {threads}\nseed {seed}\nhours {hours}\n\
          opening plies {OPENING_PLIES} or one more, dropped above {MAX_OPENING_SCORE}\n\
          games with a piece or two missing {handicaps}%, never dropped for the score\n\
+         positions from inside each search {inside}, before leaving out those not quiet\n\
          won at {WON_SCORE} for {WON_PLIES} plies, dropped after {MAX_PLIES} plies\n\
          kept: not in check, best move no capture or promotion, no mate score\n",
         chess_engine::bench::bench(chess_engine::bench::DEFAULT_DEPTH).0
@@ -258,7 +342,7 @@ fn run(args: &[String]) -> Result<(), String> {
                 .spawn_scoped(scope, move || {
                     // Far apart, so that no two threads share random numbers.
                     let seed = Random(seed << 16 | n).next();
-                    work(&mut file, seed, nodes, handicaps, end, totals);
+                    work(&mut file, seed, (nodes, handicaps, inside), end, totals);
                 })
                 .map_err(|e| e.to_string())?;
             workers.push(worker);

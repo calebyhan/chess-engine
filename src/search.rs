@@ -9,7 +9,7 @@ use crate::exchange::exchange_below;
 use crate::game::Game;
 use crate::movegen::{MAX_MOVES, MoveList};
 use crate::network::Evaluator;
-use crate::position::Undo;
+use crate::position::{Position, Undo};
 use crate::table::{Bound, Entry, Table};
 use crate::time::Budget;
 use crate::tune::*;
@@ -41,6 +41,8 @@ pub struct Limits {
     /// Turns off everything that skips or shortens the search of a move on a
     /// guess. The score is then exact for its depth, which tests rely on.
     pub full_width: bool,
+    /// Notes one in this many of the positions evaluated, if not zero.
+    pub note: u64,
 }
 
 /// The state after an iteration, or when the search was cut short.
@@ -84,6 +86,8 @@ pub struct SearchResult {
     pub score: i32,
     pub depth: u32,
     pub nodes: u64,
+    /// Those noted, see `Limits`.
+    pub noted: Vec<Position>,
 }
 
 /// Like `search`, with `threads` threads working on the same position. The
@@ -139,6 +143,7 @@ pub fn search(
         score: 0,
         depth: 0,
         nodes: 0,
+        noted: Vec::new(),
     };
     if result.best.is_none() {
         return result;
@@ -152,6 +157,7 @@ pub fn search(
         stop,
         aborted: false,
         nodes: 0,
+        noted: Vec::new(),
         selective_depth: 0,
         iteration: 0,
         lines: vec![Vec::new(); MAX_PLY + 2],
@@ -252,6 +258,7 @@ pub fn search(
         }
     }
     result.nodes = s.nodes;
+    result.noted = s.noted;
     table.keep_memory(s.memory);
     result
 }
@@ -323,6 +330,7 @@ struct Searcher<'a> {
     stop: &'a AtomicBool,
     aborted: bool,
     nodes: u64,
+    noted: Vec<Position>,
     selective_depth: usize,
     /// Depth at the root.
     iteration: u32,
@@ -408,6 +416,9 @@ impl Searcher<'_> {
         } else {
             let eval = self.evaluator.evaluate(self.game.position());
             *slot = hash >> 16 << 16 | u64::from(eval as i16 as u16);
+            if self.limits.note != 0 && (hash >> 24).is_multiple_of(self.limits.note) {
+                self.noted.push(self.game.position().clone());
+            }
             eval
         };
         if self.limits.full_width {
