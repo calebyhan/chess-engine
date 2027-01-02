@@ -103,6 +103,30 @@ per move: 15,000, 1,658 / 1,055 / 12,287, +14.0 ± 2.2, all games played without
 lost on time. The engine now lets its clock run lower: at 5 s plus 50 ms it fell below 0.15 s in 17% of the
 games, before in 3%. At 20 s plus 200 ms it never did.
 
+### Rating with eight threads (2027-01-02)
+
+`c1379fc` with 8 threads against eight engines with 8 threads, 200 games each, in the way of the ratings for one
+thread, with 256 MB hash for each side. Ratings read from the CCRL Blitz list of 2026-12-25, for 8 CPUs.
+
+| Opponent | CCRL Blitz, 8 CPUs | Wins / losses / draws | Elo | Implied rating |
+|---|---|---|---|---|
+| PlentyChess 5.0.0 | 3762 | 2 / 41 / 157 | -69 ± 18 | 3693 |
+| Berserk 13 | 3753 | 3 / 41 / 156 | -67 ± 19 | 3686 |
+| Viridithas 17.0.0 | 3736 | 2 / 20 / 178 | -31 ± 15 | 3705 |
+| Stormphrax 6.0.0 | 3708 | 7 / 18 / 175 | -19 ± 16 | 3689 |
+| Renegade 1.2.0 | 3690 | 11 / 14 / 175 | -5 ± 15 | 3685 |
+| Clarity 7.2.0 | 3687 | 21 / 4 / 175 | +30 ± 15 | 3717 |
+| Koivisto 9.0 | 3683 | 21 / 7 / 172 | +24 ± 17 | 3707 |
+| Black Marlin 9.0 | 3624 | 39 / 2 / 159 | +65 ± 19 | 3689 |
+
+The average is **about 3696**, 40 more than with one thread. No game was lost on time or failed. This is an estimate, not a CCRL rating.
+
+- **Cores:** each game had 8 whole cores, and a program outside the engines kept every thread on one of its own, for both
+  sides alike. Otherwise threads shared cores, and neither side used all 8.
+- **Threads that stop early:** Clarity used about 6.8 cores and Black Marlin about 5.7, because their extra threads stop
+  before the first one does. Without Black Marlin the average is 3697.
+- **Opponents:** official releases, except Berserk and Clarity, which have none for Linux and were built from their release tags.
+
 ### Eight threads against one (2027-01-02)
 
 The engine at `ec07134` against itself, 5 s plus 50 ms, 128 MB hash for each side, unbalanced openings, 2,000 games played
