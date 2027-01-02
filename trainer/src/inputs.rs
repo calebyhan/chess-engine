@@ -1,5 +1,5 @@
-//! Inputs that tell which pieces attack which. The numbering must match the
-//! engine's.
+//! Inputs that tell which pieces attack which, and which pawns are near each other.
+//! The numbering must match the engine's.
 //!
 //! A side sees its own pawns go up the board, and the files mirrored when its own
 //! king is on files e to h.
@@ -23,6 +23,8 @@ const PAIRS_FROM: usize = PIECES * KING_AREAS;
 const KING: usize = 5;
 /// Most pairs used of one position. Far more than normal games reach.
 const MOST_PAIRS: usize = 128;
+/// The same for two pawns of which neither attacks the other.
+const MOST_PAWN_PAIRS: usize = 64;
 
 const ROOK: [(i32, i32); 4] = [(1, 0), (0, 1), (-1, 0), (0, -1)];
 const BISHOP: [(i32, i32); 4] = [(1, 1), (-1, 1), (-1, -1), (1, -1)];
@@ -231,6 +233,33 @@ impl View {
     }
 }
 
+/// Whether two pawns, by owner and square, make an input of their own: they are on the
+/// same or on neighbouring files, and neither attacks or protects the other.
+fn near(a: (usize, usize), b: (usize, usize)) -> bool {
+    let (df, dr) = (
+        (a.1 % 8).abs_diff(b.1 % 8),
+        (b.1 / 8) as i32 - (a.1 / 8) as i32,
+    );
+    let attack = |owner: usize, dr: i32| df == 1 && dr == 1 - 2 * owner as i32;
+    a.1 != b.1 && df <= 1 && !attack(a.0, dr) && !attack(b.0, -dr)
+}
+
+/// Numbers of the pairs of pawns, each pawn as its square plus 64 for the other side's,
+/// and how many there are.
+static PAWN_PAIRS: LazyLock<(Vec<[usize; 128]>, usize)> = LazyLock::new(|| {
+    let (mut numbers, mut count) = (vec![[0; 128]; 128], 0);
+    let pawn = |n: usize| (n / 64, n % 64);
+    for a in (0..128).filter(|n| (8..56).contains(&(n % 64))) {
+        for b in (a + 1..128).filter(|n| (8..56).contains(&(n % 64))) {
+            if near(pawn(a), pawn(b)) {
+                (numbers[a][b], numbers[b][a]) = (count, count);
+                count += 1;
+            }
+        }
+    }
+    (numbers, count)
+});
+
 fn mutual(a: (usize, usize, usize), b: (usize, usize, usize)) -> bool {
     a.1 == b.1 && (a.1 != 0 || a.0 != b.0)
 }
@@ -243,11 +272,11 @@ impl SparseInputType for Inputs {
     type RequiredDataType = ChessBoard;
 
     fn num_inputs(&self) -> usize {
-        PAIRS_FROM + TABLES.pairs
+        PAIRS_FROM + TABLES.pairs + PAWN_PAIRS.1
     }
 
     fn max_active(&self) -> usize {
-        32 + MOST_PAIRS
+        32 + MOST_PAIRS + MOST_PAWN_PAIRS
     }
 
     fn map_features<F: FnMut(usize, usize)>(&self, pos: &ChessBoard, mut f: F) {
@@ -280,6 +309,21 @@ impl SparseInputType for Inputs {
                 if pairs < MOST_PAIRS {
                     pairs += 1;
                     let [own, other] = views.map(|v| v.pair(attacker, victim));
+                    f(own, other);
+                }
+            }
+        }
+        let mut pairs = 0;
+        let pawns = || (0..64).filter(|&sq| occupied >> sq & 1 != 0 && board[sq].1 == 0);
+        for a in pawns() {
+            for b in pawns().filter(|&b| b > a) {
+                let [one, two] = [a, b].map(|sq| (board[sq].0, sq));
+                if near(one, two) && pairs < MOST_PAWN_PAIRS {
+                    pairs += 1;
+                    let [own, other] = views.map(|v| {
+                        let see = |(owner, sq)| 64 * (owner ^ v.swap) + (sq ^ v.flip);
+                        PAIRS_FROM + TABLES.pairs + PAWN_PAIRS.0[see(one)][see(two)]
+                    });
                     f(own, other);
                 }
             }

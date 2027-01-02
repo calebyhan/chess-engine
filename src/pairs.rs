@@ -1,5 +1,6 @@
 //! Pairs of pieces where one attacks or defends the other, as inputs for the
-//! network. Kings are left out on both sides of a pair.
+//! network. Kings are left out on both sides of a pair. Two pawns on the same or on
+//! neighbouring files are a pair too, even if neither attacks the other.
 //!
 //! Each side numbers the pairs as it sees the board, its own pieces first and mirrored
 //! when its king is on files e to h. The trainer in `trainer/src/inputs.rs` must number
@@ -160,7 +161,109 @@ static BLOCKS: [[u32; 16]; 16] = {
     table
 };
 
-pub const PAIRS: usize = NUMBERS.count;
+/// The pairs of attackers come first, then those of pawns.
+pub const PAIRS: usize = NUMBERS.count + PAWNS_NUMBERED.1;
+
+/// Squares where a pawn makes a pair with one on a square, by whether they are of
+/// different sides, for a pawn that goes up the board. Those that attack each other or of
+/// which one protects the other are pairs already.
+const fn pawn_partners(sq: usize, enemy: bool) -> u64 {
+    let mut set = 0;
+    let mut to = 8;
+    while to < 56 {
+        let df = (to % 8) as i32 - (sq % 8) as i32;
+        let dr = (to / 8) as i32 - (sq / 8) as i32;
+        let attack = df.abs() == 1 && (dr == 1 || dr == -1 && !enemy);
+        if sq != to && df.abs() <= 1 && !attack {
+            set |= 1 << to;
+        }
+        to += 1;
+    }
+    set
+}
+
+/// What `pawn_partners` gives, by side, side of the partner and square.
+static PAWN_PARTNERS: [[[u64; 64]; 2]; 2] = {
+    let mut table = [[[0; 64]; 2]; 2];
+    let mut sq = 8;
+    while sq < 56 {
+        let same = pawn_partners(sq, false);
+        table[0][0][sq] = same;
+        table[1][1][sq] = same;
+        table[0][1][sq] = pawn_partners(sq, true);
+        // The other side goes down the board.
+        table[1][0][sq] = pawn_partners(sq ^ 56, true).swap_bytes();
+        sq += 1;
+    }
+    table
+};
+
+/// The number of each pair of pawns, and how many there are. A pawn is its square, plus
+/// 64 for an enemy.
+const PAWNS_NUMBERED: ([[u16; 128]; 128], usize) = {
+    let mut numbers = [[0; 128]; 128];
+    let mut count = 0;
+    let mut a = 8;
+    while a < 128 {
+        let mut b = a + 1;
+        while b < 128 {
+            // The lower number is the own pawn if the sides differ.
+            let (sq, to, enemy) = (a % 64, b % 64, a < 64 && b >= 64);
+            if sq >= 8 && sq < 56 && pawn_partners(sq, enemy) >> to & 1 != 0 {
+                numbers[a][b] = count as u16;
+                numbers[b][a] = count as u16;
+                count += 1;
+            }
+            b += 1;
+        }
+        a += 1;
+    }
+    (numbers, count)
+};
+static PAWN_NUMBERS: [[u16; 128]; 128] = PAWNS_NUMBERED.0;
+
+/// The pawns of each side.
+#[cfg(target_feature = "avx2")]
+#[inline(always)]
+fn pawns(board: &Board) -> [u64; 2] {
+    use std::arch::x86_64::*;
+    [0, 8].map(|code| {
+        // SAFETY: the build has AVX2, and boards hold 64 aligned bytes.
+        let [a, b] = [0, 1].map(|half| unsafe {
+            let codes = _mm256_load_si256(board.0.as_ptr().cast::<__m256i>().add(half));
+            _mm256_movemask_epi8(_mm256_cmpeq_epi8(codes, _mm256_set1_epi8(code))) as u32
+        });
+        u64::from(a) | u64::from(b) << 32
+    })
+}
+
+/// The pawns of each side.
+#[cfg(not(target_feature = "avx2"))]
+fn pawns(board: &Board) -> [u64; 2] {
+    let mut sets = [0; 2];
+    for (sq, &code) in board.0.iter().enumerate() {
+        if code == 0 || code == 8 {
+            sets[usize::from(code / 8)] |= 1 << sq;
+        }
+    }
+    sets
+}
+
+/// Adds the pairs of a pawn of `side` on `sq` with `others`.
+#[inline(always)]
+fn pawn_pairs(side: usize, sq: usize, others: &[u64; 2], list: &mut Vec<Pair>, flips: [usize; 2]) {
+    for (other, &set) in others.iter().enumerate() {
+        for to in places(set & PAWN_PARTNERS[side][other][sq]) {
+            list.push([0, 1].map(|view| {
+                let see = |side: usize, sq: usize| (side ^ view) * 64 + ((sq ^ flips[view]) & 63);
+                let place = PAWN_NUMBERS[see(side, sq) & 127][see(other, to) & 127];
+                let pair = NUMBERS.count as u32 + u32::from(place);
+                fetch_pair(pair);
+                pair
+            }));
+        }
+    }
+}
 
 /// One pair, numbered for White and for Black.
 pub type Pair = [u32; 2];
@@ -618,6 +721,13 @@ impl Changes {
                 near.victims(board, own, &mut self.on, flips, true);
             }
         }
+        let mut rest = pawns(board);
+        for side in 0..2 {
+            for sq in places(rest[side]) {
+                rest[side] &= !(1 << sq);
+                pawn_pairs(side, sq, &rest, &mut self.on, flips);
+            }
+        }
     }
 
     /// Sets this to the pairs that differ, given the squares that do.
@@ -661,6 +771,20 @@ impl Changes {
             near.own_pairs(&board, after.0[sq], &mut self.on, flips);
             near.pairs_across(&board, &mut self.off, flips);
             board.0[sq] = after.0[sq];
+        }
+        let (old, new) = (pawns(before), pawns(after));
+        let mut there = old;
+        for side in 0..2 {
+            for sq in places(old[side] & !new[side]) {
+                there[side] &= !(1 << sq);
+                pawn_pairs(side, sq, &there, &mut self.off, flips);
+            }
+        }
+        for side in 0..2 {
+            for sq in places(new[side] & !old[side]) {
+                pawn_pairs(side, sq, &there, &mut self.on, flips);
+                there[side] |= 1 << sq;
+            }
         }
     }
 }
