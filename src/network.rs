@@ -23,7 +23,7 @@ use crate::types::{Color, Move, PieceType, Square};
 const HIDDEN: usize = 768;
 /// Inputs for a board, and sets of weights for them.
 const INPUTS: usize = 768;
-const KING_AREAS: usize = 4;
+const KING_AREAS: usize = 10;
 /// Values in the two small layers.
 const SECOND: usize = 16;
 const THIRD: usize = 32;
@@ -123,10 +123,10 @@ impl View {
         };
         let mirror = if file > 3 { 7 } else { 0 };
         let area = match (rank, file ^ mirror) {
-            (0, 0 | 1) => 0,
-            (0, _) => 1,
-            (1, _) => 2,
-            _ => 3,
+            (0, file) => file as u8,
+            (1, file) => 4 + file as u8,
+            (2 | 3, _) => 8,
+            _ => 9,
         };
         View {
             mirror: mirror as u16,

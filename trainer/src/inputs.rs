@@ -12,12 +12,15 @@ use std::sync::LazyLock;
 pub const PIECES: usize = 768;
 /// Which set of piece inputs to use for a king on files a to d, rank by rank.
 const KING_AREA: [usize; 32] = {
-    let mut areas = [3; 32];
-    (areas[0], areas[1], areas[2], areas[3]) = (0, 0, 1, 1);
-    (areas[4], areas[5], areas[6], areas[7]) = (2, 2, 2, 2);
+    let mut areas = [9; 32];
+    let mut i = 0;
+    while i < 16 {
+        areas[i] = if i < 8 { i } else { 8 };
+        i += 1;
+    }
     areas
 };
-pub const KING_AREAS: usize = 4;
+pub const KING_AREAS: usize = 10;
 /// The pieces come first, once for each king area.
 const PAIRS_FROM: usize = PIECES * KING_AREAS;
 const KING: usize = 5;
