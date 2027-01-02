@@ -159,6 +159,7 @@ impl Engine {
                 .clock
                 .budget(game.position().side_to_move(), self.overhead),
             full_width: false,
+            helper: 0,
         };
         self.stop.store(false, Ordering::Relaxed);
         let stop = Arc::clone(&self.stop);

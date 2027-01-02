@@ -41,6 +41,8 @@ pub struct Limits {
     /// Turns off everything that skips or shortens the search of a move on a
     /// guess. The score is then exact for its depth, which tests rely on.
     pub full_width: bool,
+    /// Zero for the thread that answers, a number of its own for each helper.
+    pub helper: usize,
 }
 
 /// The state after an iteration, or when the search was cut short.
@@ -104,10 +106,10 @@ pub fn search_threads(
     let finished = AtomicBool::new(false);
     std::thread::scope(|scope| {
         let mut helpers = Vec::with_capacity(threads - 1);
-        for _ in 1..threads {
+        for helper in 1..threads {
             let game = game.clone();
             let finished = &finished;
-            let helper = std::thread::Builder::new()
+            let handle = std::thread::Builder::new()
                 .name("helper".into())
                 .stack_size(STACK_BYTES)
                 .spawn_scoped(scope, move || {
@@ -115,12 +117,13 @@ pub fn search_threads(
                         depth: None,
                         nodes: None,
                         budget: Budget::default(),
+                        helper,
                         ..limits
                     };
                     search(game, limits, table, start, finished, &mut |_| {})
                 })
                 .expect("could not start a helper thread");
-            helpers.push(helper);
+            helpers.push(handle);
         }
         let first = search(game, limits, table, start, stop, report);
         finished.store(true, Ordering::Relaxed);
@@ -205,11 +208,15 @@ pub fn search(
     // How many iterations in a row have chosen the same move.
     let mut unchanged = 0usize;
     for depth in 1..=limits.depth.unwrap_or(MAX_DEPTH).clamp(1, MAX_DEPTH) {
+        // Helpers leave out some depths, each others, so that not all do the same work.
+        if limits.helper != 0 && depth > 5 && (depth as usize + limits.helper).is_multiple_of(4) {
+            continue;
+        }
         s.lines[0].clear();
         s.selective_depth = 0;
         s.iteration = depth;
         // The score rarely changes much, and a narrow window searches faster.
-        let mut margin = window();
+        let mut margin = window() + 2 * (limits.helper % 8) as i32;
         let (mut alpha, mut beta) = (-INFINITY, INFINITY);
         if depth >= 5 && result.score.abs() < MATE_BOUND && !limits.full_width {
             alpha = result.score - margin;
